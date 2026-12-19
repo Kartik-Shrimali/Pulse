@@ -42,6 +42,13 @@ Newest entry first. Use this format:
 - Notes for next session: anything the next task needs to know
 ```
 
+### Task 1.4 Test setup (2026-12-19)
+- Done: Jest runs tests in `server/tests/` against a fresh in-memory MongoDB per test file (started in `beforeAll`, stopped in `afterAll`). Test env vars are forced before the app loads. First test: `GET /api/health` returns 200 `{ "status": "ok" }`.
+- Files: `server/jest.config.js`, `server/tests/setup/env.js`, `server/tests/setup/db.js`, `server/tests/health.test.js`, `server/package.json` (MongoDB version pin)
+- Tests: 1 suite, 1 test passing (`npm --prefix server test`, about 7 s once MongoDB is cached).
+- Deviations from docs: none. Two things the docs don't cover, recorded under project-wide decisions: the MongoDB 8.0.9 pin and the `runtimeAdapters` connection option.
+- Notes for next session: the first run on a fresh clone downloads MongoDB 8.0.9 (several hundred MB, about 3 to 4 minutes here), so the setup hook allows 15 minutes. Data is not cleared between tests inside one file; add that when a test task needs it. With the 8.3.16 default, the first run also failed on the 60 s timeout because its download is 881 MB.
+
 ### Task 1.3 App skeleton, health route and error handling (2026-12-19)
 - Done: `app.js` builds the Express app (CORS for `CLIENT_URL`, JSON parsing, routes under `/api`, then `notFound` and `errorHandler`). `server.js` connects to MongoDB, then listens, and exits with code 1 if startup fails. `GET /api/health` returns `{ "status": "ok" }`. `ApiError`, `asyncHandler`, `notFound` and `errorHandler` produce the API.md 1.5 format, and unknown errors become a generic `500 INTERNAL_ERROR` that is logged on the server only.
 - Files: `server/src/app.js`, `server/src/server.js`, `server/src/routes/index.js`, `server/src/controllers/healthController.js`, `server/src/utils/ApiError.js`, `server/src/utils/asyncHandler.js`, `server/src/middleware/notFound.js`, `server/src/middleware/errorHandler.js`
