@@ -6,8 +6,8 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 1.1 Initialise the server
-- **Next task:** 1.2 Config and database connection
+- **Last completed task:** 1.2 Config and database connection (awaiting Kartik's review)
+- **Next task:** 1.3 App skeleton, health route and error handling
 - **Tests:** not set up yet (Jest installed, configured in 1.4)
 - **Deployed:** no
 
@@ -17,6 +17,7 @@ Small decisions that are not in the docs but that every later task must follow (
 
 - Server uses **CommonJS** (`require` / `module.exports`), chosen in task 1.1 because Jest's ES module support is still experimental.
 - Installed major versions are Express 5, Mongoose 9, Zod 4 and Jest 30. Write code for these APIs, not older tutorials (for example Zod 4's `z.strictObject` / `.strict()` and Express 5's route path syntax).
+- Config (task 1.2): `MONGODB_URI`, `JWT_SECRET` and `CLIENT_URL` are required. The others default to `PORT=5000`, `JWT_EXPIRES_IN=7d`, `NODE_ENV=development`, `CHECKER_ENABLED=false`, `ALLOW_PRIVATE_URLS=false`. Booleans accept only the exact strings `true` / `false`. Read config via `const { env } = require('./config/env')`, never `process.env` directly.
 
 ## Known issues
 
@@ -36,6 +37,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Task 1.2 Config and database connection (2026-12-19)
+- Done: `env.js` loads `server/.env`, checks every variable, lists all problems at once and exits with code 1. It also refuses `ALLOW_PRIVATE_URLS=true` when `NODE_ENV=production`. `db.js` connects with Mongoose and logs the database name, never the URI.
+- Files: `server/src/config/env.js`, `server/src/config/db.js`
+- Tests: no Jest tests yet (set up in 1.4). Manual checks with `node -e`: connected to Atlas (`MongoDB connected (database: pulse)`). Empty `MONGODB_URI` gives `MONGODB_URI is required but not set` and exit 1. The production + private URLs combination is refused. Several bad values are all reported together.
+- Deviations from docs: the docs don't say which variables are required or what their defaults are. The choice is recorded under project-wide decisions above.
+- Notes for next session: `server.js` (1.3) should call `connectDB(env.MONGODB_URI)` and handle a rejected promise (log, exit 1). `connectDB` takes the URI as an argument so tests can pass the mongodb-memory-server URI. Requiring `env.js` calls `process.exit(1)` on bad config, so the Jest setup in 1.4 must set `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL` and `CHECKER_ENABLED=false` in `process.env` before anything requires it. dotenv does not override variables that are already set. Pure checks can use `loadEnv(fakeEnv)` instead.
 
 ### Task 1.1 Initialise the server (2026-12-19)
 - Done: created `server/` as a CommonJS Node project with `dev`, `start` and `test` scripts, installed the 8 runtime and 4 dev dependencies, and added `.env.example` with all 8 server variables.

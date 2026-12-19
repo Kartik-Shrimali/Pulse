@@ -50,7 +50,7 @@ Reference: `ARCHITECTURE.md` sections 3, 4.1, 4.2 and 7.
   - **Done when:** `npm install` succeeds and `.env.example` lists all variables.
   - **Commit:** `chore(server): initialise express project`
 
-- [ ] **1.2 Config and database connection**
+- [X] **1.2 Config and database connection**
   - `src/config/env.js` reads and checks environment variables. The server refuses to start if a required one is missing, with a clear message naming it. It also refuses to start if `ALLOW_PRIVATE_URLS` is `true` while `NODE_ENV` is `production`.
   - `src/config/db.js` connects to MongoDB.
   - **Done when:** the server connects to a local MongoDB or Atlas and logs it. Removing `MONGODB_URI` gives a clear error.
