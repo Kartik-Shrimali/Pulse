@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 2.1 User model (awaiting Kartik's review)
-- **Next task:** 2.2 Validation middleware
-- **Tests:** 1 suite, 1 test, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 2.2 Validation middleware (awaiting Kartik's review)
+- **Next task:** 2.3 Sign up, login and auth middleware
+- **Tests:** 2 suites, 17 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -23,6 +23,7 @@ Small decisions that are not in the docs but that every later task must follow (
 - Tests (task 1.4): the test database is pinned to MongoDB **8.0.9** (`config.mongodbMemoryServer.version` in `server/package.json`) instead of mongodb-memory-server's default 8.3.16 rapid release, so tests run on a long-term release. Test env vars are set in `tests/setup/env.js` before the app loads, so `server/.env` is never used by tests.
 - Under Jest, every Mongoose connection must pass `{ runtimeAdapters: { os: require('os') } }`. The MongoDB driver loads `os` with `import()`, which Jest's CommonJS sandbox blocks; the driver then sends empty client metadata and MongoDB rejects it with "Missing required sub-document 'driver'". `tests/setup/db.js` already does this; any test that opens its own connection must do the same.
 - User model (task 2.1): the model's "valid email format" rule is a loose backstop regex (`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`, no spaces, one `@`, a dot after it). The real email validation is the Zod schema in task 2.2. Models are named exports too: `const { User } = require('../models/User')`.
+- Validation (task 2.2): `validate(schema, 'body' | 'query')` passes a `ZodError` to `errorHandler`, which sends `400 VALIDATION_ERROR` "Some fields are invalid" with one `{ field, message }` per issue. `field` is the dotted path; each unknown field gets its own detail with message "Unknown field"; an issue about the whole input (for example a JSON array body) has `field: null`. A missing body is validated as `{}`. On success the parsed data replaces `req.body` / `req.query` (query via `Object.defineProperty`, because Express 5's `req.query` is a getter). Schemas use `z.strictObject` and give their own plain-English messages.
 
 ## Known issues
 
