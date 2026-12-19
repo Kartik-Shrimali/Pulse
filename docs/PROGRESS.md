@@ -31,7 +31,7 @@ Small decisions that are not in the docs but that every later task must follow (
 
 Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 
-- The `user` object in auth responses also contains `updatedAt` (from the User model's `toJSON`), but API.md 2.1 lists only `id`, `name`, `email`, `createdAt`. Kartik to decide: add `updatedAt` to API.md, or drop it from responses.
+- (none yet)
 
 ## Log
 

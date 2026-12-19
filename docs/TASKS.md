@@ -85,7 +85,7 @@ Reference: `DATA_MODEL.md` 3.1, `API.md` 3.2, `ARCHITECTURE.md` 4.3.
   - **Done when:** sending bad data to a test route returns the right error shape with field details.
   - **Commit:** `feat(server): zod validation middleware`
 
-- [ ] **2.3 Sign up, login and auth middleware**
+- [X] **2.3 Sign up, login and auth middleware**
   - `services/authService.js` handles hashing, comparing and signing tokens.
   - Controllers and routes for `POST /auth/signup`, `POST /auth/login`, `GET /auth/me`.
   - `middleware/auth.js` verifies the token and sets `req.user`.
