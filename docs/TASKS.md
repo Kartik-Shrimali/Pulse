@@ -27,14 +27,14 @@ If time runs short, skip Phase 11 (bonus) entirely. Never skip testing or docume
 
 ## Phase 0. Project setup
 
-- [ ] **0.1 Create the repository**
+- [X] **0.1 Create the repository**
   - Create a public GitHub repo named `pulse`. Clone it locally.
   - Add a root `.gitignore` covering `node_modules`, `.env`, `dist`, `coverage` and `INTERVIEW_NOTES.md`.
   - Add the `docs/` folder with all planning files, `CLAUDE.md` at the root, and a placeholder `README.md`.
   - **Done when:** the repo exists on GitHub with the docs pushed.
   - **Commit:** `chore: initial project docs and structure`
 
-- [ ] **0.2 Install and set up Code0**
+- [X] **0.2 Install and set up Code0**
   - Install the Code0 extension, sign in, and add the `pulse` repo so it gets indexed.
   - **Done when:** Code0 shows the repo as indexed.
   - **Code0:** ask Code0 chat to summarise the project from the docs alone, before any code exists, and check whether its summary matches the PRD.
@@ -43,7 +43,7 @@ If time runs short, skip Phase 11 (bonus) entirely. Never skip testing or docume
 
 Reference: `ARCHITECTURE.md` sections 3, 4.1, 4.2 and 7.
 
-- [ ] **1.1 Initialise the server**
+- [X] **1.1 Initialise the server**
   - Create `server/` with `package.json`, ES modules or CommonJS (pick one and use it everywhere), and install Express, Mongoose, dotenv, cors, zod, jsonwebtoken, bcryptjs, node-cron. Dev dependencies: nodemon, jest, supertest, mongodb-memory-server.
   - Add scripts: `dev`, `start`, `test`.
   - Add `server/.env.example` with every variable from `ARCHITECTURE.md` section 7.
