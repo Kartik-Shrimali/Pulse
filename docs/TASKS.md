@@ -74,7 +74,7 @@ Reference: `ARCHITECTURE.md` sections 3, 4.1, 4.2 and 7.
 
 Reference: `DATA_MODEL.md` 3.1, `API.md` 3.2, `ARCHITECTURE.md` 4.3.
 
-- [ ] **2.1 User model**
+- [X] **2.1 User model**
   - Create `models/User.js` exactly as in `DATA_MODEL.md` 3.1, including the unique email index, `select: false` on `passwordHash` and the `toJSON` transform.
   - **Done when:** the model matches the doc field by field.
   - **Commit:** `feat(server): user model`

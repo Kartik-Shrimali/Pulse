@@ -6,8 +6,8 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 1.4 Test setup (awaiting Kartik's review)
-- **Next task:** 2.1 User model
+- **Last completed task:** 2.1 User model (awaiting Kartik's review)
+- **Next task:** 2.2 Validation middleware
 - **Tests:** 1 suite, 1 test, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
@@ -22,6 +22,7 @@ Small decisions that are not in the docs but that every later task must follow (
 - Config (task 1.2): `MONGODB_URI`, `JWT_SECRET` and `CLIENT_URL` are required. The others default to `PORT=5000`, `JWT_EXPIRES_IN=7d`, `NODE_ENV=development`, `CHECKER_ENABLED=false`, `ALLOW_PRIVATE_URLS=false`. Booleans accept only the exact strings `true` / `false`. Read config via `const { env } = require('./config/env')`, never `process.env` directly.
 - Tests (task 1.4): the test database is pinned to MongoDB **8.0.9** (`config.mongodbMemoryServer.version` in `server/package.json`) instead of mongodb-memory-server's default 8.3.16 rapid release, so tests run on a long-term release. Test env vars are set in `tests/setup/env.js` before the app loads, so `server/.env` is never used by tests.
 - Under Jest, every Mongoose connection must pass `{ runtimeAdapters: { os: require('os') } }`. The MongoDB driver loads `os` with `import()`, which Jest's CommonJS sandbox blocks; the driver then sends empty client metadata and MongoDB rejects it with "Missing required sub-document 'driver'". `tests/setup/db.js` already does this; any test that opens its own connection must do the same.
+- User model (task 2.1): the model's "valid email format" rule is a loose backstop regex (`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`, no spaces, one `@`, a dot after it). The real email validation is the Zod schema in task 2.2. Models are named exports too: `const { User } = require('../models/User')`.
 
 ## Known issues
 
@@ -41,6 +42,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Task 2.1 User model (2026-12-19)
+- Done: `User` Mongoose model matching DATA_MODEL.md 3.1. Name is trimmed, 1 to 50 chars. Email is trimmed, lowercased and format-checked. `passwordHash` has `select: false`. Has `timestamps`, a unique `{ email: 1 }` index, and a `toJSON` transform that sets `id` and drops `_id`, `__v` and `passwordHash`.
+- Files: `server/src/models/User.js`
+- Tests: no new tests (auth tests are 2.4). `npm --prefix server test`: 1 suite, 1 test passing. The `node -e` model check printed the expected `toJSON` output, index, `select: false` and validation errors.
+- Deviations from docs: none. The email regex is recorded under project-wide decisions.
+- Notes for next session: login (2.3) must load the hash with `User.findOne({ email }).select('+passwordHash')`. The unique index only exists once Mongoose has built it (autoIndex runs on connect). Duplicate emails come back as a MongoDB error with code 11000, which `errorHandler` must map to `409 EMAIL_TAKEN` in 2.3. In Mongoose 9, `validateSync()` is deprecated, so use `await doc.validate()` in tests.
 
 ### Task 1.4 Test setup (2026-12-19)
 - Done: Jest runs tests in `server/tests/` against a fresh in-memory MongoDB per test file (started in `beforeAll`, stopped in `afterAll`). Test env vars are forced before the app loads. First test: `GET /api/health` returns 200 `{ "status": "ok" }`.
