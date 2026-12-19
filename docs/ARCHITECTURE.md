@@ -173,13 +173,10 @@ Each check is wrapped in try/catch, so an unexpected error is logged and recorde
 
 The logic that decides when to open and close incidents is written as a **pure function** in `checker/incidentLogic.js`. It takes the monitor's current state and the new check result and returns what should happen (open an incident, close an incident or do nothing). It does no database or network work, which makes it easy to unit test.
 
-| Current state | New check | Result |
-|---|---|---|
-| No open incident, 0 failures in a row | down | Count 1 failure, no incident yet |
-| No open incident, 1 failure in a row | down | Open an incident, monitor shows down |
-| Open incident | down | Keep the incident open |
-| Open incident | up | Close the incident, record end time and duration |
-| No open incident | up | Reset failure count to 0 |
+It follows two rules:
+
+- **Successful check:** `consecutiveFailures` is reset to 0 and `status` becomes `up`. If an incident is open, it is closed with `resolution: "recovered"`, and its end time and duration are recorded.
+- **Failed check:** `consecutiveFailures` goes up by 1. If no incident is open and `consecutiveFailures` is now 2 or more, an incident is opened (`startedAt` is the time of the first failure in the run) and `status` becomes `down`. If an incident is already open, it stays open. After a single failure, `status` does not change.
 
 Requiring two failures in a row avoids false alarms caused by a single network blip.
 
