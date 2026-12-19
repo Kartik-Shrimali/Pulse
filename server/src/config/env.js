@@ -18,6 +18,11 @@ const DEFAULTS = {
 
 const BOOLEANS = ['CHECKER_ENABLED', 'ALLOW_PRIVATE_URLS'];
 
+// A short HS256 secret can be cracked offline from any token a user gets by
+// signing up, and then used to forge a token for any account. Only enforced in
+// production, so local and test setups can keep short throwaway secrets.
+const MIN_PRODUCTION_SECRET_LENGTH = 32;
+
 function readValue(source, name) {
   const raw = source[name];
   if (raw === undefined || raw.trim() === '') return DEFAULTS[name];
@@ -69,6 +74,16 @@ function loadEnv(source) {
   // internal addresses (SSRF), so this combination must never start.
   if (config.ALLOW_PRIVATE_URLS && config.NODE_ENV === 'production') {
     problems.push('ALLOW_PRIVATE_URLS cannot be true when NODE_ENV is production');
+  }
+
+  if (
+    config.NODE_ENV === 'production' &&
+    config.JWT_SECRET !== undefined &&
+    config.JWT_SECRET.length < MIN_PRODUCTION_SECRET_LENGTH
+  ) {
+    problems.push(
+      `JWT_SECRET must be at least ${MIN_PRODUCTION_SECRET_LENGTH} characters when NODE_ENV is production`
+    );
   }
 
   if (problems.length > 0) {

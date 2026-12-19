@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 2.3 Sign up, login and auth middleware (awaiting Kartik's review)
-- **Next task:** 2.4 Auth tests
-- **Tests:** 3 suites, 27 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 2.4 Auth tests (awaiting Kartik's review)
+- **Next task:** 3.1 Monitor, Check and Incident models
+- **Tests:** 4 suites, 49 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -27,11 +27,13 @@ Small decisions that are not in the docs but that every later task must follow (
 
 - Auth (task 2.3): JWT payload is `{ sub: userId }`, signed and verified with HS256 only. `auth` middleware sets `req.user = { id }` without a database lookup; services filter by `req.user.id`. A valid token whose user was deleted gets `401 UNAUTHORIZED` on `/auth/me`. Duplicate email is caught by the unique index (code 11000 on the `email` key) and mapped to `409 EMAIL_TAKEN` "An account with this email already exists" in `errorHandler`; other duplicate keys stay 500.
 
+- Security fixes after 2.4: when `NODE_ENV=production`, `JWT_SECRET` must be at least 32 characters after trimming, or the server refuses to start. A JSON body over `express.json()`'s default 100 kb limit returns `400 VALIDATION_ERROR` "Request body is too large" (mapped from `entity.too.large` in `errorHandler`).
+
 ## Known issues
 
 Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 
-- (none yet)
+- Known limitation, left on purpose (from the 2.4 Security Reviewer pass): no rate limiting on `POST /auth/login` or `/auth/signup`, so passwords can be guessed without limit. Adding it needs a new error code (429) in `API.md` and either a hand-written limiter or a new dependency. Also listed in `ARCHITECTURE.md` section 11.
 
 ## Log
 
@@ -45,6 +47,20 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Fixes from the 2.4 security review (2026-12-19)
+- Done: in production, `env.js` refuses a `JWT_SECRET` shorter than 32 characters. A request body over the 100 kb limit now returns `400 VALIDATION_ERROR` "Request body is too large" instead of `500 INTERNAL_ERROR`. Rate limiting stays a known limitation.
+- Files: `server/src/config/env.js`, `server/src/middleware/errorHandler.js`, `server/tests/env.test.js` (new), `server/tests/auth.test.js`, `server/.env.example` (comment only), `docs/ARCHITECTURE.md` (section 7 `JWT_SECRET` row, section 11 rate limiting)
+- Tests: 4 suites, 49 tests passing (`npm --prefix server test`): 5 new config tests and 1 new body size test.
+- Deviations from docs: none. The docs were updated to describe the new startup rule and the rate limiting limitation.
+- Notes for next session: the secret is checked after trimming, so trailing spaces don't count. The `.env.example` placeholder is 33 characters, so it would still pass the length check; it is only a placeholder. The rule only applies in production, so the 20-character test secret is fine. Next task is still 3.1.
+
+### Task 2.4 Auth tests (2026-12-19)
+- Done: 16 new endpoint tests in `tests/auth.test.js` on top of the 10 from 2.3: invalid sign up and login input through the real routes (missing fields, bad email, unknown `passwordHash` field, invalid JSON, MongoDB operators like `{ "$ne": null }`), a duplicate sign up not changing the existing account, login returning the same User object and a working token, the token's contents (only `sub`/`iat`/`exp`, HS256, 7 days), a `none`-algorithm token rejected, and a sweep of 9 auth responses (every success and error status) that searches the raw text and the decoded token for `passwordHash`, any bcrypt hash and the plain password. Security Reviewer agent ran on the auth code.
+- Files: `server/tests/auth.test.js`
+- Tests: 3 suites, 43 tests passing (`npm --prefix server test`).
+- Deviations from docs: none. No source code changed.
+- Notes for next session: Security Reviewer found no high issues. Two mediums (weak `JWT_SECRET` accepted, no login rate limit) and the possible 100 kb body 500 are under Known issues for Kartik to decide. Its low items: signup's 409 reveals registered emails (required by API.md), the 72 char vs 72 byte bcrypt limit (already noted in 2.2), `JWT_EXPIRES_IN` not checked at startup (already noted in 2.3; a bad value also leaves the new user saved before the 500), and `X-Powered-By` header is still sent. Kartik still needs to write the `CODE0_LOG.md` entry for this pass.
 
 ### Task 2.3 Sign up, login and auth middleware (2026-12-19)
 - Done: `POST /auth/signup` (bcrypt cost 10, 201 `{ token, user }`), `POST /auth/login` (same 401 `INVALID_CREDENTIALS` for unknown email and wrong password, with a dummy bcrypt compare so timing matches), `GET /auth/me`, the `auth` middleware, and the duplicate email → `409 EMAIL_TAKEN` branch in `errorHandler`.

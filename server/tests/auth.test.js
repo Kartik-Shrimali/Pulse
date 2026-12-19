@@ -3,8 +3,9 @@ const jwt = require('jsonwebtoken');
 const { app } = require('../src/app');
 const { User } = require('../src/models/User');
 
-// Task 2.3 checks: the three auth endpoints behave as API.md 3.2 describes.
-// Task 2.4 adds the rest of the auth test list to this file.
+// The three auth endpoints behave as API.md 3.2 describes. The first blocks
+// came with task 2.3; task 2.4 adds invalid input through the real endpoints,
+// the token contents and the passwordHash sweep at the end of the file.
 
 const validSignup = { name: 'Kartik', email: 'kartik@example.com', password: 'secret123' };
 const TEST_SECRET = process.env.JWT_SECRET;
@@ -149,5 +150,216 @@ describe('GET /api/auth/me', () => {
     await User.deleteMany({});
 
     expectUnauthorized(await getMe(`Bearer ${body.token}`));
+  });
+});
+
+function expectValidationError(res, details) {
+  expect(res.status).toBe(400);
+  expect(res.body).toEqual({
+    error: { code: 'VALIDATION_ERROR', message: 'Some fields are invalid', details },
+  });
+}
+
+function postRawJson(path, rawBody) {
+  return request(app).post(path).set('Content-Type', 'application/json').send(rawBody);
+}
+
+describe('POST /api/auth/signup with invalid input', () => {
+  it('lists every missing field and creates no user', async () => {
+    const res = await signup({});
+
+    expectValidationError(res, [
+      { field: 'name', message: 'Name is required' },
+      { field: 'email', message: 'Email is required' },
+      { field: 'password', message: 'Password is required' },
+    ]);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  it('rejects an invalid email and creates no user', async () => {
+    const res = await signup({ ...validSignup, email: 'not-an-email' });
+
+    expectValidationError(res, [{ field: 'email', message: 'Must be a valid email address' }]);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  it('rejects a client-sent passwordHash without storing or echoing it', async () => {
+    const clientHash = 'client-chosen-hash-value';
+    const res = await signup({ ...validSignup, passwordHash: clientHash });
+
+    expectValidationError(res, [{ field: 'passwordHash', message: 'Unknown field' }]);
+    expect(res.text).not.toContain(clientHash);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  it('returns 400, not 500, for a body that is not valid JSON', async () => {
+    const res = await postRawJson('/api/auth/signup', '{"email": ');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: { code: 'VALIDATION_ERROR', message: 'Request body is not valid JSON' },
+    });
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  it('returns 400, not 500, for a body over the 100 kb limit', async () => {
+    const res = await signup({ ...validSignup, name: 'x'.repeat(101 * 1024) });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: { code: 'VALIDATION_ERROR', message: 'Request body is too large' },
+    });
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  it('does not let a duplicate sign up change the existing account', async () => {
+    await signup();
+    const res = await signup({ ...validSignup, name: 'Someone else', password: 'another-pass' });
+    expect(res.status).toBe(409);
+
+    const original = await login({ email: validSignup.email, password: validSignup.password });
+    const other = await login({ email: validSignup.email, password: 'another-pass' });
+    expect(original.status).toBe(200);
+    expect(original.body.user.name).toBe('Kartik');
+    expect(other.status).toBe(401);
+  });
+});
+
+describe('POST /api/auth/login with invalid input', () => {
+  beforeEach(async () => {
+    await signup();
+  });
+
+  it('rejects a missing password', async () => {
+    const res = await login({ email: validSignup.email });
+
+    expectValidationError(res, [{ field: 'password', message: 'Password is required' }]);
+  });
+
+  it('rejects an invalid email', async () => {
+    const res = await login({ email: 'not-an-email', password: validSignup.password });
+
+    expectValidationError(res, [{ field: 'email', message: 'Must be a valid email address' }]);
+  });
+
+  it('rejects an unknown field even with the right email and password', async () => {
+    const res = await login({
+      email: validSignup.email,
+      password: validSignup.password,
+      passwordHash: 'x',
+    });
+
+    expectValidationError(res, [{ field: 'passwordHash', message: 'Unknown field' }]);
+  });
+
+  it('rejects MongoDB query operators instead of logging in', async () => {
+    // If { $ne: null } ever reached User.findOne as the email, it would match
+    // the stored user and the right password would log in without the email.
+    const operatorEmail = await login({ email: { $ne: null }, password: validSignup.password });
+    const operatorPassword = await login({ email: validSignup.email, password: { $gt: '' } });
+
+    expectValidationError(operatorEmail, [{ field: 'email', message: 'Email must be a string' }]);
+    expectValidationError(operatorPassword, [
+      { field: 'password', message: 'Password must be a string' },
+    ]);
+  });
+
+  it('treats a password too short for sign up as a wrong password, not a 400', async () => {
+    const res = await login({ email: validSignup.email, password: 'short' });
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({
+      error: { code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect' },
+    });
+  });
+
+  it('returns 400, not 500, for a body that is not valid JSON', async () => {
+    const res = await postRawJson('/api/auth/login', '{"email": ');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('the token from sign up and login', () => {
+  it('login returns the same User object as sign up, and a token for that user', async () => {
+    const created = (await signup()).body;
+    const res = await login({ email: validSignup.email, password: validSignup.password });
+
+    expect(res.body.user).toEqual(created.user);
+    expect(jwt.verify(res.body.token, TEST_SECRET).sub).toBe(created.user.id);
+  });
+
+  it('a login token works on /auth/me', async () => {
+    const created = (await signup()).body;
+    const { body } = await login({ email: validSignup.email, password: validSignup.password });
+    const res = await getMe(`Bearer ${body.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ user: created.user });
+  });
+
+  it('holds only the user id, uses HS256 and lasts 7 days', async () => {
+    const { body } = await signup();
+    const { header, payload } = jwt.decode(body.token, { complete: true });
+
+    expect(header.alg).toBe('HS256');
+    // Anyone can read a JWT, so nothing but the id and the times belongs in it.
+    expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'sub']);
+    expect(payload.exp - payload.iat).toBe(7 * 24 * 60 * 60);
+  });
+
+  it('is rejected when signed with the "none" algorithm', async () => {
+    const { body } = await signup();
+    const unsigned = jwt.sign({ sub: body.user.id }, null, { algorithm: 'none' });
+
+    expectUnauthorized(await getMe(`Bearer ${unsigned}`));
+  });
+});
+
+// Returns what a response leaked, so a failure names the leak. The raw text
+// is searched rather than top-level keys, so a hash nested anywhere or echoed
+// in an error message is caught too. The token payload is decoded and searched
+// as well, because base64 would hide a leak from a plain text search.
+function findLeaks(res, secrets) {
+  const texts = [res.text];
+  if (res.body && typeof res.body.token === 'string') {
+    texts.push(JSON.stringify(jwt.decode(res.body.token)));
+  }
+  const leaks = [];
+  for (const text of texts) {
+    if (/passwordHash/i.test(text)) leaks.push('the word passwordHash');
+    if (/\$2[aby]\$\d{2}\$/.test(text)) leaks.push('a bcrypt hash');
+    for (const secret of secrets) {
+      if (text.includes(secret)) leaks.push(`"${secret}"`);
+    }
+  }
+  return leaks;
+}
+
+describe('passwordHash never leaves the server', () => {
+  it('is missing from every auth response, success or error, with the hash and the password', async () => {
+    const created = await signup();
+    const stored = await User.findOne({ email: validSignup.email }).select('+passwordHash');
+    const secrets = [stored.passwordHash, validSignup.password, 'wrong-password'];
+
+    const responses = {
+      signup201: created,
+      signup409: await signup(),
+      signup400: await signup({ ...validSignup, email: 'not-an-email' }),
+      login200: await login({ email: validSignup.email, password: validSignup.password }),
+      login401WrongPassword: await login({ email: validSignup.email, password: 'wrong-password' }),
+      login401UnknownEmail: await login({ email: 'nobody@example.com', password: 'wrong-password' }),
+      login400: await login({ email: 'kartik@', password: validSignup.password }),
+      me200: await getMe(`Bearer ${created.body.token}`),
+      me401: await getMe('Bearer not.a.token'),
+    };
+
+    // Each case must really produce the status it is named after, or the
+    // sweep would be checking the wrong responses.
+    for (const [name, res] of Object.entries(responses)) {
+      expect({ name, status: res.status }).toEqual({ name, status: Number(name.match(/\d{3}/)[0]) });
+      expect({ name, leaks: findLeaks(res, secrets) }).toEqual({ name, leaks: [] });
+    }
   });
 });

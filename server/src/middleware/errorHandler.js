@@ -53,6 +53,12 @@ function errorHandler(err, req, res, next) {
     return sendError(res, 400, 'VALIDATION_ERROR', 'Request body is not valid JSON');
   }
 
+  // express.json() throws this for a body over its size limit (100 kb by
+  // default). Also the client's mistake, and it would otherwise be a 500.
+  if (err.type === 'entity.too.large') {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Request body is too large');
+  }
+
   // Anything else is a bug. The details stay in the server log; the client
   // gets a generic message so stack traces and internals never leak.
   console.error(err);

@@ -10,6 +10,7 @@ A record of real Code0 sessions during the development of Pulse. The "AI develop
 |---|---|---|---|---|
 | 1 | 2026-12-19 | 0.2 | Chat, Planned mode, Tasks | Found 4 logic gaps and ~10 mismatches in the docs, fixed on a branch and merged |
 | 2 | 2026-12-19 | 1.4 | Planned mode, Tasks | Traced a Jest and MongoDB driver connection bug to its root cause, fixed with one line in the test setup |
+| 3 | 2026-12-19 | 2.4 | Security Reviewer, Test Writer | Review found 2 medium issues, I fixed one plus a 500 bug, 16 tests added (43 total) |
 
 ## Entries
 
@@ -67,3 +68,17 @@ Newest entry first. Use this format:
 **What I verified myself:** I checked that the fix only touches the test setup and not the real server connection, and ran npm test myself to confirm it passes.
 
 **Outcome:** I chose to pass the os module in the test setup, because the alternative depends on an experimental flag and prints a warning on every run. I kept the 8.0.9 pin since long-term releases are a sensible default for tests. Tests now pass in about 6 seconds. The rule is recorded in PROGRESS.md so later tests use the same option.
+
+### 3. Security review and test writing for authentication (Task 2.4, 2026-12-19)
+
+**Code0 feature:** Security Reviewer and Test Writer specialist agents, called by the main Code0 agent
+
+**Situation:** Authentication was built in task 2.3. Before moving on I wanted the auth code reviewed for security problems and the test coverage filled in.
+
+**What I asked:** To do task 2.4 (auth tests). Code0 brought in the Security Reviewer to review the auth code and the Test Writer to draft extra tests.
+
+**What Code0 did or said:** The Security Reviewer found no high-severity issues and two medium ones: any non-empty JWT_SECRET was accepted even in production, and login had no rate limit. It also suspected that a request body over 100 kb returned a 500 instead of a 400. The Test Writer drafted tests, and the main agent checked them, finished the part that was cut off, and added 16 tests, including NoSQL injection, a "none" algorithm token, and a sweep checking that no response leaks the password hash.
+
+**What I verified myself:** I ran the test suite (43 passing) and confirmed the JWT secret finding in env.js. I decided which findings to act on.
+
+**Outcome:** I fixed the weak secret check and the large-body error, because both were small and real. I left rate limiting as a documented limitation, because it needs a new dependency and new error code, and time was limited.

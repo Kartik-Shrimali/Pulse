@@ -93,7 +93,7 @@ Reference: `DATA_MODEL.md` 3.1, `API.md` 3.2, `ARCHITECTURE.md` 4.3.
   - **Done when:** all three endpoints work in Postman or Thunder Client and match `API.md`.
   - **Commit:** `feat(server): signup, login and jwt auth`
 
-- [ ] **2.4 Auth tests**
+- [X] **2.4 Auth tests**
   - Tests for successful sign up and login, duplicate email, invalid input, wrong password, unknown email, `/auth/me` with and without a token, and that `passwordHash` never appears in any response.
   - **Done when:** all tests pass.
   - **Code0:** use the Security Reviewer agent on the auth code. Note what it flagged, what you checked yourself and what you changed or decided not to change.

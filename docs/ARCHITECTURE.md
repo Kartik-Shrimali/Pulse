@@ -235,7 +235,7 @@ All settings come from environment variables. Real values live in `.env` files, 
 |---|---|
 | `PORT` | Port the API listens on |
 | `MONGODB_URI` | MongoDB Atlas connection string |
-| `JWT_SECRET` | Secret used to sign tokens |
+| `JWT_SECRET` | Secret used to sign tokens. The server refuses to start if it is shorter than 32 characters while `NODE_ENV` is `production` |
 | `JWT_EXPIRES_IN` | Token lifetime, default `7d` |
 | `CLIENT_URL` | Allowed origin for CORS |
 | `CHECKER_ENABLED` | `true` to run the checker, `false` in tests |
@@ -286,3 +286,4 @@ All settings come from environment variables. Real values live in `.env` files, 
 - Tokens in localStorage are exposed if the site has a cross-site scripting bug.
 - No email or SMS alerts in the core version.
 - Dashboard updates are up to 30 seconds behind.
+- No rate limiting on login or sign up, so passwords can be guessed without limit (bcrypt only slows each guess down). A per-IP and per-email limit returning `429` would fix this, but it needs a new error code in `API.md` and either a small hand-written limiter or a new dependency.
