@@ -8,7 +8,7 @@ A record of real Code0 sessions during the development of Pulse. The "AI develop
 
 | # | Date | Task | Code0 feature used | Outcome in one line |
 |---|---|---|---|---|
-| | | | | |
+| 1 | 2026-12-19 | 0.2 | Chat, Planned mode, Tasks | Found 4 logic gaps and ~10 mismatches in the docs, fixed on a branch and merged |
 
 ## Entries
 
@@ -32,4 +32,22 @@ Newest entry first. Use this format:
 **Screenshot:** docs/code0-screenshots/N-short-name.png
 ```
 
-(no entries yet)
+### 1. Reviewing the planning docs before writing code (Task 0.2, 2026-12-19)
+
+**Code0 feature:** Chat, then Planned mode with Tasks
+
+**Situation:** Before writing any code I wanted to check that the planning docs (PRD, architecture, data model, API, tasks, UI spec) agreed with each other, since the coding agent would follow them exactly.
+
+**What I asked:** Summarise the project from the docs folder only and point out any inconsistencies first.
+
+**What Code0 did or said:** It found four real logic gaps: changing a monitor's URL would leave an open incident attached to the new URL, 1 minute checks would drift to about every 90 seconds because the next check time was based on when the check finished, the incident rules had an unhandled case, and there was no safe way to allow localhost URLs for manual testing. It also found about ten smaller mismatches (field names, component names, missing dependencies, error codes).
+
+**What I verified myself:** I checked each finding against the docs and confirmed all four gaps were real. I answered its follow-up questions (hide userId from responses, add the missing dependencies to the stack table, add separate TLS_ERROR and UNKNOWN_ERROR codes, use NODE_ENV to block private URLs in production) and asked it to also update the matching rule in CLAUDE.md.
+
+**Outcome:** Code0 wrote a plan that I approved in the panel. It applied the changes on a separate branch, docs/consistency-fixes, with one commit per task. I reviewed the commits and merged them into main. The scheduling drift fix was the most valuable, because it would have been easy to miss until testing.
+
+**Screenshots:**
+
+![Code0 docs review, part 1](code0-screenshots/1-docs-review-a.png)
+![Code0 docs review, part 2](code0-screenshots/1-docs-review-b.png)
+![Approved plan with all tasks done](code0-screenshots/1-docs-review-plan.png)
