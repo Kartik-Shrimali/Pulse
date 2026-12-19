@@ -54,8 +54,8 @@ Relationships are stored as references (an id pointing to another document), not
 
 ## 2. Common conventions
 
-- Every collection has Mongoose `timestamps: true`, which adds `createdAt` and `updatedAt` automatically.
-- When documents are sent to the client, `toJSON` is configured to rename `_id` to `id`, remove `__v` and remove any sensitive fields.
+- Every collection except `checks` has Mongoose `timestamps: true`, which adds `createdAt` and `updatedAt` automatically (see section 3.3 for why checks do not).
+- When documents are sent to the client, `toJSON` is configured to rename `_id` to `id`, remove `__v` and remove any sensitive fields. For monitors it also removes `userId`, because the owner is always the logged-in user.
 - All times are stored as `Date` values in UTC. The frontend converts them to the user's local time for display.
 - Field names use camelCase.
 
@@ -126,7 +126,7 @@ After a single failure, `status` does not change yet. Only `consecutiveFailures`
 | `result` | String | Yes | `up` or `down` |
 | `statusCode` | Number or null | No | HTTP status code, or null if no response arrived |
 | `responseTimeMs` | Number or null | No | Time in milliseconds until the response arrived, or null if no response arrived |
-| `error` | String or null | No | Short reason for a failure, for example `TIMEOUT`, `DNS_FAILURE`, `CONNECTION_REFUSED`, `UNEXPECTED_STATUS`, `UNSAFE_URL` |
+| `error` | String or null | No | Short reason for a failure, null for a successful check. One of `TIMEOUT`, `DNS_FAILURE`, `CONNECTION_REFUSED`, `TLS_ERROR` (certificate or TLS handshake failure), `UNEXPECTED_STATUS`, `UNSAFE_URL`, `UNKNOWN_ERROR` (anything else) |
 | `checkedAt` | Date | Yes | When the check ran |
 
 Checks use `timestamps: false`, because `checkedAt` already records the time and checks are never updated after they are created.
@@ -166,7 +166,7 @@ TTL indexes must be on a single date field, which is why the TTL index is separa
 
 ## 4. Example documents
 
-**Monitor**
+**Monitor** (as stored in the database; API responses leave out `userId`)
 ```json
 {
   "_id": "6762a1f0c3b9a1e4d5f60001",
@@ -210,7 +210,9 @@ TTL indexes must be on a single date field, which is why the TTL index is separa
   "resolvedAt": "2026-12-19T10:32:00.000Z",
   "durationSeconds": 720,
   "cause": "TIMEOUT",
-  "resolution": "recovered"
+  "resolution": "recovered",
+  "createdAt": "2026-12-19T10:21:00.000Z",
+  "updatedAt": "2026-12-19T10:32:00.000Z"
 }
 ```
 

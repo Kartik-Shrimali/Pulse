@@ -35,6 +35,9 @@ The API and the checker share the same code for models and database connection b
 | Database | MongoDB with Mongoose | Required stack. Mongoose gives schemas, validation and indexes. |
 | Validation | Zod | One schema validates request bodies and gives clear error messages. |
 | Auth | jsonwebtoken and bcryptjs | Standard JWT signing and password hashing. |
+| Config | dotenv | Loads variables from the local `.env` file during development. |
+| CORS | cors | Allows the client's origin (`CLIENT_URL`) to call the API from another domain. |
+| Dev tooling | nodemon (dev only) | Restarts the server automatically when files change. |
 | Scheduling | node-cron | Runs the checker tick on a fixed schedule. |
 | HTTP checks | Node's built-in fetch with AbortController | No extra library needed. AbortController cancels requests that pass the timeout. |
 | Testing | Jest, Supertest, mongodb-memory-server | Tests the real API against an in-memory database, so tests never touch the real one. |
@@ -50,7 +53,7 @@ pulse/
 ├── client/                   React app
 │   ├── src/
 │   │   ├── api/              Axios instance and API functions
-│   │   ├── components/       Reusable UI pieces (StatusBadge, MonitorCard, Chart)
+│   │   ├── components/       Reusable UI pieces (Logo, Header, StatusBadge, StatTile, Alert, IncidentBanner, ResponseTimeChart)
 │   │   ├── context/          AuthContext (current user and token)
 │   │   ├── pages/            Login, Signup, Dashboard, MonitorDetail, MonitorForm
 │   │   ├── hooks/            Custom hooks such as usePolling
@@ -73,7 +76,7 @@ pulse/
 │   │   └── server.js         Connects to the database, starts the app and the checker
 │   ├── tests/                Jest and Supertest tests
 │   └── package.json
-├── docs/                     PRD, architecture, data model, API, tasks, Code0 log
+├── docs/                     PRD, architecture, data model, API, UI spec, tasks, progress log, Code0 log, design screenshots
 └── README.md
 ```
 
@@ -162,13 +165,13 @@ Storing `nextCheckAt` in the database, instead of one in-memory timer per monito
 4. Stop the timer
 5. Decide up or down:
      up   = a response arrived in time and its status is in the expected range
-     down = timeout, DNS failure, connection refused, or unexpected status
-6. Save a Check document (status, statusCode, responseTimeMs, error, checkedAt)
-7. Update the monitor (currentStatus, lastCheckedAt, consecutiveFailures, nextCheckAt)
+     down = timeout, DNS failure, connection refused, TLS error, or unexpected status
+6. Save a Check document (result, statusCode, responseTimeMs, error, checkedAt)
+7. Update the monitor (status, lastCheckedAt, lastResponseTimeMs, consecutiveFailures, nextCheckAt)
 8. Run the incident logic
 ```
 
-Each check is wrapped in try/catch, so an unexpected error is logged and recorded as a failed check instead of crashing the checker.
+Each check is wrapped in try/catch, so an unexpected error is logged and recorded as a failed check with the error `UNKNOWN_ERROR` instead of crashing the checker.
 
 ### 5.3 Incident logic
 

@@ -140,7 +140,7 @@ These are deliberately left out of this version to keep the scope realistic for 
 
 ### FR7. Validation and error handling
 - All API input is validated on the server, and important fields are also validated in the React forms.
-- The API returns consistent JSON errors with a meaningful HTTP status code (400, 401, 403, 404, 409, 500).
+- The API returns consistent JSON errors with a meaningful HTTP status code (400, 401, 404, 409, 500).
 - A central Express error handler catches unexpected errors and logs them, without leaking internal details to the client.
 - The frontend shows friendly messages for errors, loading states while waiting and handles an expired login by sending the user back to the login page.
 

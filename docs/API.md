@@ -21,7 +21,7 @@ All paths below are relative to `/api`.
 
 ### 1.3 Authentication
 - Endpoints marked **Auth: required** need the header `Authorization: Bearer <token>`.
-- The token comes from sign up or login and is valid for 7 days.
+- The token comes from sign up or login and is valid for 7 days by default (set by `JWT_EXPIRES_IN`).
 - A missing, invalid or expired token returns `401 UNAUTHORIZED`.
 
 ### 1.4 Ownership
@@ -128,7 +128,9 @@ Every error uses the same shape:
   "resolvedAt": "2026-12-19T10:32:00.000Z",
   "durationSeconds": 720,
   "cause": "TIMEOUT",
-  "resolution": "recovered"
+  "resolution": "recovered",
+  "createdAt": "2026-12-19T10:21:00.000Z",
+  "updatedAt": "2026-12-19T10:32:00.000Z"
 }
 ```
 An open incident has `status: "open"` and `resolvedAt`, `durationSeconds` and `resolution` set to `null`. A resolved incident's `resolution` is `recovered`, `paused` or `url_changed`.

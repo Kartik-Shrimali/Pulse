@@ -216,7 +216,7 @@ Reference: `ARCHITECTURE.md` section 6.
   - **Commit:** `feat(client): login and signup pages`
 
 - [ ] **7.2 Shared UI components**
-  - `StatusBadge` (up, down, pending, paused), `MonitorCard`, a layout with a header and logout button, and simple loading and error components.
+  - `StatusBadge` (up, down, pending, paused), `StatTile`, `Logo`, `Header` (with logout button) as part of a page layout, `Alert`, and simple loading and error components.
   - Formatting helpers in `utils/` for percentages, durations ("12 min"), and relative times ("2 min ago").
   - **Done when:** components render correctly with sample data.
   - **Commit:** `feat(client): shared components and formatting helpers`
