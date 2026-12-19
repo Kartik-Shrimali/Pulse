@@ -1,9 +1,26 @@
+const { ZodError } = require('zod');
 const { ApiError } = require('../utils/ApiError');
 
 function sendError(res, statusCode, code, message, details) {
   const error = { code, message };
   if (details !== undefined) error.details = details;
   res.status(statusCode).json({ error });
+}
+
+// Turns Zod's issues into the { field, message } list from API.md 1.5.
+// Zod reports all unknown fields as one issue, so it is split into one detail
+// per field. An issue about the whole input (for example a JSON array instead
+// of an object) has no field name, so field is null.
+function zodDetails(zodError) {
+  return zodError.issues.flatMap((issue) => {
+    if (issue.code === 'unrecognized_keys') {
+      return issue.keys.map((key) => ({
+        field: [...issue.path, key].join('.'),
+        message: 'Unknown field',
+      }));
+    }
+    return [{ field: issue.path.length ? issue.path.join('.') : null, message: issue.message }];
+  });
 }
 
 // The last middleware: every error in the app ends up here and leaves in the
@@ -16,6 +33,11 @@ function errorHandler(err, req, res, next) {
 
   if (err instanceof ApiError) {
     return sendError(res, err.statusCode, err.code, err.message, err.details);
+  }
+
+  // Raised by the validate middleware when a body or query fails its schema.
+  if (err instanceof ZodError) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid', zodDetails(err));
   }
 
   // express.json() throws this for a body that is not valid JSON. It is the
