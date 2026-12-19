@@ -62,7 +62,7 @@ Keep it short and clear. This explanation matters as much as the code.
 
 - Never commit secrets. All config comes from environment variables, and `.env.example` is updated whenever a new variable is added.
 - Never return `passwordHash` in any response.
-- Every URL the checker calls must pass `utils/urlSafety.js` (except in tests that explicitly turn it off).
+- Every URL the checker calls must pass `utils/urlSafety.js`. It can be skipped only in tests that explicitly turn it off, or locally when `ALLOW_PRIVATE_URLS` is `true`, never in production.
 - Never follow redirects in the checker.
 - Never log tokens or passwords.
 

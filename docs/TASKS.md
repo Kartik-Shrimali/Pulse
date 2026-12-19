@@ -51,7 +51,7 @@ Reference: `ARCHITECTURE.md` sections 3, 4.1, 4.2 and 7.
   - **Commit:** `chore(server): initialise express project`
 
 - [ ] **1.2 Config and database connection**
-  - `src/config/env.js` reads and checks environment variables. The server refuses to start if a required one is missing, with a clear message naming it.
+  - `src/config/env.js` reads and checks environment variables. The server refuses to start if a required one is missing, with a clear message naming it. It also refuses to start if `ALLOW_PRIVATE_URLS` is `true` while `NODE_ENV` is `production`.
   - `src/config/db.js` connects to MongoDB.
   - **Done when:** the server connects to a local MongoDB or Atlas and logs it. Removing `MONGODB_URI` gives a clear error.
   - **Commit:** `feat(server): config loading and database connection`
@@ -146,7 +146,7 @@ Reference: `ARCHITECTURE.md` section 5, `DATA_MODEL.md` 3.3 and 3.4.
 - [ ] **4.2 Single check runner**
   - `checker/runCheck.js` performs one check exactly as in `ARCHITECTURE.md` 5.2: URL safety, timing, fetch with AbortController timeout, `redirect: "manual"`, up or down decision, error codes from `DATA_MODEL.md` 3.3.
   - It saves the Check, updates the Monitor, and applies the incident decision (creating or resolving incidents with the correct `startedAt`).
-  - The URL safety check can be switched off with an option, for tests only.
+  - The URL safety check can be switched off with an option, for tests only. It is also skipped when `ALLOW_PRIVATE_URLS` is `true` (local manual testing only).
   - **Done when:** running it against a real public URL saves a correct check, and against an unreachable URL records a down check with the right error.
   - **Commit:** `feat(checker): single check runner`
 
@@ -164,7 +164,7 @@ Reference: `ARCHITECTURE.md` section 5, `DATA_MODEL.md` 3.3 and 3.4.
   - **Commit:** `test(checker): check runner and incident tests`
 
 - [ ] **4.5 End-to-end manual test of the checker**
-  - Run a tiny local server (or a free public test endpoint), add it as a 1 minute monitor with URL safety off locally, stop the server, wait for the incident to open, start it again and confirm the incident closes.
+  - Run a tiny local server (or a free public test endpoint), add it as a 1 minute monitor with `ALLOW_PRIVATE_URLS=true` locally, stop the server, wait for the incident to open, start it again and confirm the incident closes.
   - **Done when:** the incident has the correct start time, end time and duration in the database. Note the result for the README.
 
 ## Phase 5. Stats, checks and incidents endpoints
@@ -260,7 +260,7 @@ Reference: `ARCHITECTURE.md` section 9.
   - **Done when:** the local server can connect to Atlas.
 
 - [ ] **9.2 Deploy the API**
-  - Deploy `server/` to Render with all environment variables set and `CHECKER_ENABLED=true`.
+  - Deploy `server/` to Render with all environment variables set, `CHECKER_ENABLED=true` and `NODE_ENV=production`.
   - Confirm whether the free tier sleeps without traffic. If it does, set up a free cron service to call `/api/health` every few minutes and note this in the README.
   - **Done when:** the live `/api/health` responds and checks keep appearing in Atlas over time.
 

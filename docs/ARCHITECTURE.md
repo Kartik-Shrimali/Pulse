@@ -135,6 +135,7 @@ Because the checker sends requests to URLs that users type in, a user could try 
 - The request is rejected if the IP is localhost, a private network range (10.x, 172.16 to 172.31, 192.168.x), link-local (169.254.x, which includes cloud metadata addresses) or any other reserved range.
 - The check runs when a monitor is created or updated, and again before every check, because a domain's IP address can change later.
 - Redirects are not followed (`redirect: "manual"`). A 3xx response counts as up under the default expected status range of 200 to 399. Not following redirects also stops a safe URL from redirecting the checker to an internal address.
+- For local manual testing against a server on your own machine, the `ALLOW_PRIVATE_URLS` environment variable can be set to `true` to skip these checks. It is `false` by default, and the server refuses to start if it is `true` while `NODE_ENV` is `production`, so it can never be switched on in the deployed app.
 
 ## 5. The checker
 
@@ -235,6 +236,8 @@ All settings come from environment variables. Real values live in `.env` files, 
 | `JWT_EXPIRES_IN` | Token lifetime, default `7d` |
 | `CLIENT_URL` | Allowed origin for CORS |
 | `CHECKER_ENABLED` | `true` to run the checker, `false` in tests |
+| `NODE_ENV` | `production` on Render, `development` locally |
+| `ALLOW_PRIVATE_URLS` | Default `false`. `true` skips URL safety checks, for local manual testing only. The server refuses to start if this is `true` while `NODE_ENV` is `production` |
 
 **Client**
 
