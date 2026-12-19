@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 2.2 Validation middleware (awaiting Kartik's review)
-- **Next task:** 2.3 Sign up, login and auth middleware
-- **Tests:** 2 suites, 17 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 2.3 Sign up, login and auth middleware (awaiting Kartik's review)
+- **Next task:** 2.4 Auth tests
+- **Tests:** 3 suites, 27 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -25,11 +25,13 @@ Small decisions that are not in the docs but that every later task must follow (
 - User model (task 2.1): the model's "valid email format" rule is a loose backstop regex (`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`, no spaces, one `@`, a dot after it). The real email validation is the Zod schema in task 2.2. Models are named exports too: `const { User } = require('../models/User')`.
 - Validation (task 2.2): `validate(schema, 'body' | 'query')` passes a `ZodError` to `errorHandler`, which sends `400 VALIDATION_ERROR` "Some fields are invalid" with one `{ field, message }` per issue. `field` is the dotted path; each unknown field gets its own detail with message "Unknown field"; an issue about the whole input (for example a JSON array body) has `field: null`. A missing body is validated as `{}`. On success the parsed data replaces `req.body` / `req.query` (query via `Object.defineProperty`, because Express 5's `req.query` is a getter). Schemas use `z.strictObject` and give their own plain-English messages.
 
+- Auth (task 2.3): JWT payload is `{ sub: userId }`, signed and verified with HS256 only. `auth` middleware sets `req.user = { id }` without a database lookup; services filter by `req.user.id`. A valid token whose user was deleted gets `401 UNAUTHORIZED` on `/auth/me`. Duplicate email is caught by the unique index (code 11000 on the `email` key) and mapped to `409 EMAIL_TAKEN` "An account with this email already exists" in `errorHandler`; other duplicate keys stay 500.
+
 ## Known issues
 
 Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 
-- (none yet)
+- The `user` object in auth responses also contains `updatedAt` (from the User model's `toJSON`), but API.md 2.1 lists only `id`, `name`, `email`, `createdAt`. Kartik to decide: add `updatedAt` to API.md, or drop it from responses.
 
 ## Log
 
