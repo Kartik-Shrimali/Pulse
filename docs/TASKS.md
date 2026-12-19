@@ -114,7 +114,7 @@ Reference: `DATA_MODEL.md` 3.2, `API.md` 3.3, `ARCHITECTURE.md` 4.4.
   - **Done when:** all unit tests pass.
   - **Commit:** `feat(server): url safety checks against private addresses`
 
-- [ ] **3.3 Monitor CRUD endpoints**
+- [X] **3.3 Monitor CRUD endpoints**
   - Zod schemas in `validators/monitorSchemas.js` with the rules from `API.md`.
   - `services/monitorService.js` and routes for `GET /monitors`, `POST /monitors`, `GET /monitors/:id`, `PATCH /monitors/:id`, `DELETE /monitors/:id`. Leave stats as `null` for now, they come in Phase 5.
   - Enforce the 10 monitor limit, ownership (404 for other users' monitors and invalid ids), the PATCH side effects, and cascade delete.

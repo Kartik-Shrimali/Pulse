@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { ZodError } = require('zod');
 const { ApiError } = require('../utils/ApiError');
 
@@ -38,6 +39,17 @@ function errorHandler(err, req, res, next) {
   // Raised by the validate middleware when a body or query fails its schema.
   if (err instanceof ZodError) {
     return sendError(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid', zodDetails(err));
+  }
+
+  // A model rule rejected a save. Zod checks the same rules first, so this is
+  // a backstop: if the two ever drift apart, the client still gets a 400 with
+  // field details instead of a 500.
+  if (err instanceof mongoose.Error.ValidationError) {
+    const details = Object.values(err.errors).map((fieldError) => ({
+      field: fieldError.path,
+      message: fieldError.message,
+    }));
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid', details);
   }
 
   // MongoDB's duplicate key error from the unique email index on users

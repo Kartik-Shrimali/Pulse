@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 3.2 URL safety utility (3.1 and 3.2 both awaiting Kartik's review)
-- **Next task:** 3.3 Monitor CRUD endpoints
-- **Tests:** 6 suites, 144 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 3.3 Monitor CRUD endpoints (awaiting Kartik's review)
+- **Next task:** 3.4 Pause and resume
+- **Tests:** 7 suites, 202 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -32,10 +32,15 @@ Small decisions that are not in the docs but that every later task must follow (
 - Models (task 3.1): `Monitor`, `Check` and `Incident` are named exports like `User`. `Check.js` also exports `CHECK_ERRORS` (the 7 error codes), and `Incident.cause` uses the same list. `Monitor.url` has a backstop check in the model (http or https, at most 2048 characters); the real safety check is `assertSafeUrl` in the service. `toJSON` returns `monitorId` as a string on checks and incidents, and drops `userId` on monitors.
 - URL safety (task 3.2): `await assertSafeUrl(url, { lookup, allowPrivate })` resolves if the URL is safe and throws `ApiError(400, 'UNSAFE_URL', ...)` if not. It checks every address the hostname resolves to (`all: true`). DNS errors such as `ENOTFOUND` are rethrown unchanged, not turned into `UNSAFE_URL`. `allowPrivate` defaults to `env.ALLOW_PRIVATE_URLS` and skips only the address check; the protocol check always runs. `lookup` is for tests only. Blocked ranges are built with Node's `net.BlockList`, which checks IPv4-mapped IPv6 (`::ffff:a.b.c.d`) against the IPv4 rules by itself, so never add a `::ffff:0:0/96` rule (it blocks every IPv4 address).
 - Unresolvable hostnames (decided by Kartik after 3.2): `POST /monitors` and `PATCH /monitors/:id` accept a URL whose hostname does not resolve, and its first check records `DNS_FAILURE`. Written into `API.md` 3.3 under both endpoints. In 3.3 the service should treat only DNS lookup errors from `assertSafeUrl` as "accept" (errors with `syscall: 'getaddrinfo'`, such as `ENOTFOUND` or `EAI_AGAIN`). `UNSAFE_URL` still returns 400, and any other error still goes to `errorHandler` as a 500. Safe because the checker re-runs `assertSafeUrl` before every check.
+- Monitor PATCH (task 3.3, decided by Kartik): a field only counts as "new" if its value really differs, so resending the current `url` or `intervalMinutes` has no side effects. When `url` and `intervalMinutes` both change, the `url` rule wins and `nextCheckAt` becomes now.
+- Monitors (task 3.3): routes use `router.use(auth)` then `validate(...)`, so a request without a token is 401 before its body is looked at. `incidentService.resolveOpenIncident(monitorId, resolution, at)` is the one place that closes incidents (whole-second `durationSeconds`); 3.4 pause and 4.2 recovery should reuse it. `errorHandler` maps a Mongoose `ValidationError` to `400 VALIDATION_ERROR` with `{ field: path, message }` details (backstop only). Monitor not found messages are "Monitor not found"; the limit message is "You can have at most 10 monitors".
 
 ## Known issues
 
 Bugs or problems that are not fixed yet. Remove a line once it is fixed.
+
+- Monitor limit race (left on purpose, task 3.3): the limit is a count followed by an insert, so two `POST /monitors` at the same moment for a user with 9 monitors could both succeed (11 monitors). A transaction or a per-user counter would fix it; not worth it at this scale.
+- Until 5.1, `GET /monitors/:id` always returns `openIncident: null`, even when an incident is open (task 5.1 adds it with the stats).
 
 
 - Known limitation, left on purpose (from the 2.4 Security Reviewer pass): no rate limiting on `POST /auth/login` or `/auth/signup`, so passwords can be guessed without limit. Adding it needs a new error code (429) in `API.md` and either a hand-written limiter or a new dependency. Also listed in `ARCHITECTURE.md` section 11.
@@ -52,6 +57,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Task 3.3 Monitor CRUD endpoints (2026-12-19)
+- Done: `GET /monitors`, `POST /monitors`, `GET /monitors/:id`, `PATCH /monitors/:id`, `DELETE /monitors/:id` as in API.md 3.3, with stats left `null` (`stats24h` per list item, `stats` and `openIncident` on the detail). Ownership (404 for other users' monitors and invalid ids), the 10 monitor limit (409), URL safety (400 `UNSAFE_URL`, unresolvable hostnames accepted), PATCH side effects including resolving an open incident with `url_changed`, and cascade delete of checks and incidents.
+- Files: `server/src/validators/monitorSchemas.js`, `server/src/services/monitorService.js`, `server/src/services/incidentService.js`, `server/src/controllers/monitorController.js`, `server/src/routes/monitorRoutes.js`, `server/src/routes/index.js`, `server/src/middleware/errorHandler.js`, `server/tests/monitors.test.js`
+- Tests: 7 suites, 202 tests passing (`npm --prefix server test`), 58 new in `monitors.test.js`. Not checked in Postman (verified through the test suite only). First run failed 2 tests: the fake DNS in the test had no `localhost` entry (test fix), and a PATCH body of only unknown fields also got an "At least one field is required" detail (fixed in the schema with Zod's `when` option, so that rule only runs when nothing else failed).
+- Deviations from docs: none. The two PATCH gaps were decided by Kartik (see project-wide decisions). Messages the docs don't give were chosen (see project-wide decisions and the schema file).
+- Notes for next session: `dns.promises.lookup` is replaced with a fake in `monitors.test.js` (`jest.spyOn`), because the service calls the real `assertSafeUrl`; 3.5 must keep that so tests never use the internet. Users are recreated in `beforeEach`, so every test gets fresh tokens `tokenA` and `tokenB`. 3.4 pause should call `resolveOpenIncident(monitor._id, 'paused', now)` after saving the monitor. `dns.lookup` has no timeout of its own, so a very slow resolver makes `POST`/`PATCH` with a new URL slow too.
 
 ### Task 3.2 URL safety utility (2026-12-19)
 - Done: `assertSafeUrl` allows only `http`/`https`, resolves the hostname with `dns.lookup` (all addresses) and rejects loopback, private, link-local, carrier-grade NAT, documentation, multicast and other IANA reserved IPv4 and IPv6 ranges with `400 UNSAFE_URL`. `isBlockedAddress(ip)` is the pure part.
