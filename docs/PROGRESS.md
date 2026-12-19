@@ -44,6 +44,13 @@ Newest entry first. Use this format:
 - Notes for next session: anything the next task needs to know
 ```
 
+### Task 2.2 Validation middleware (2026-12-19)
+- Done: `validate` middleware for `req.body` or `req.query`, a `ZodError` branch in `errorHandler` producing API.md 1.5 details, and `signupSchema` / `loginSchema` with the API.md 3.2 rules (strict, trimmed, email lowercased, signup password 8 to 72, login password non-empty).
+- Files: `server/src/middleware/validate.js`, `server/src/validators/authSchemas.js`, `server/src/middleware/errorHandler.js`, `server/tests/validate.test.js`
+- Tests: 2 suites, 17 tests passing (`npm --prefix server test`). The new file uses its own small Express app with test-only routes, so nothing was added to the real app.
+- Deviations from docs: none. The docs don't say what `field` is for an error about the whole body; `null` was chosen (recorded under project-wide decisions).
+- Notes for next session: 2.3 routes use `validate(signupSchema)` / `validate(loginSchema)` before the controller; the controller can trust `req.body` is clean (email already lowercased). The 72 limit counts characters, but bcrypt cuts at 72 bytes, so a long password with multi-byte characters can still be truncated by bcrypt. Query schemas (5.2) need `z.coerce` because query values are strings.
+
 ### Task 2.1 User model (2026-12-19)
 - Done: `User` Mongoose model matching DATA_MODEL.md 3.1. Name is trimmed, 1 to 50 chars. Email is trimmed, lowercased and format-checked. `passwordHash` has `select: false`. Has `timestamps`, a unique `{ email: 1 }` index, and a `toJSON` transform that sets `id` and drops `_id`, `__v` and `passwordHash`.
 - Files: `server/src/models/User.js`
