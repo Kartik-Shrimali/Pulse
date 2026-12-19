@@ -79,7 +79,7 @@ Reference: `DATA_MODEL.md` 3.1, `API.md` 3.2, `ARCHITECTURE.md` 4.3.
   - **Done when:** the model matches the doc field by field.
   - **Commit:** `feat(server): user model`
 
-- [ ] **2.2 Validation middleware**
+- [X] **2.2 Validation middleware**
   - `middleware/validate.js` takes a Zod schema and validates `req.body` or `req.query`, rejecting unknown fields, and returns `400 VALIDATION_ERROR` with `details`.
   - Add Zod schemas for sign up and login in `validators/authSchemas.js`.
   - **Done when:** sending bad data to a test route returns the right error shape with field details.
