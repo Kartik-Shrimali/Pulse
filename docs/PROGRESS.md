@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 2.4 Auth tests (awaiting Kartik's review)
-- **Next task:** 3.1 Monitor, Check and Incident models
-- **Tests:** 4 suites, 49 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 3.2 URL safety utility (3.1 and 3.2 both awaiting Kartik's review)
+- **Next task:** 3.3 Monitor CRUD endpoints
+- **Tests:** 6 suites, 144 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -29,9 +29,14 @@ Small decisions that are not in the docs but that every later task must follow (
 
 - Security fixes after 2.4: when `NODE_ENV=production`, `JWT_SECRET` must be at least 32 characters after trimming, or the server refuses to start. A JSON body over `express.json()`'s default 100 kb limit returns `400 VALIDATION_ERROR` "Request body is too large" (mapped from `entity.too.large` in `errorHandler`).
 
+- Models (task 3.1): `Monitor`, `Check` and `Incident` are named exports like `User`. `Check.js` also exports `CHECK_ERRORS` (the 7 error codes), and `Incident.cause` uses the same list. `Monitor.url` has a backstop check in the model (http or https, at most 2048 characters); the real safety check is `assertSafeUrl` in the service. `toJSON` returns `monitorId` as a string on checks and incidents, and drops `userId` on monitors.
+- URL safety (task 3.2): `await assertSafeUrl(url, { lookup, allowPrivate })` resolves if the URL is safe and throws `ApiError(400, 'UNSAFE_URL', ...)` if not. It checks every address the hostname resolves to (`all: true`). DNS errors such as `ENOTFOUND` are rethrown unchanged, not turned into `UNSAFE_URL`. `allowPrivate` defaults to `env.ALLOW_PRIVATE_URLS` and skips only the address check; the protocol check always runs. `lookup` is for tests only. Blocked ranges are built with Node's `net.BlockList`, which checks IPv4-mapped IPv6 (`::ffff:a.b.c.d`) against the IPv4 rules by itself, so never add a `::ffff:0:0/96` rule (it blocks every IPv4 address).
+- Unresolvable hostnames (decided by Kartik after 3.2): `POST /monitors` and `PATCH /monitors/:id` accept a URL whose hostname does not resolve, and its first check records `DNS_FAILURE`. Written into `API.md` 3.3 under both endpoints. In 3.3 the service should treat only DNS lookup errors from `assertSafeUrl` as "accept" (errors with `syscall: 'getaddrinfo'`, such as `ENOTFOUND` or `EAI_AGAIN`). `UNSAFE_URL` still returns 400, and any other error still goes to `errorHandler` as a 500. Safe because the checker re-runs `assertSafeUrl` before every check.
+
 ## Known issues
 
 Bugs or problems that are not fixed yet. Remove a line once it is fixed.
+
 
 - Known limitation, left on purpose (from the 2.4 Security Reviewer pass): no rate limiting on `POST /auth/login` or `/auth/signup`, so passwords can be guessed without limit. Adding it needs a new error code (429) in `API.md` and either a hand-written limiter or a new dependency. Also listed in `ARCHITECTURE.md` section 11.
 
@@ -47,6 +52,20 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Task 3.2 URL safety utility (2026-12-19)
+- Done: `assertSafeUrl` allows only `http`/`https`, resolves the hostname with `dns.lookup` (all addresses) and rejects loopback, private, link-local, carrier-grade NAT, documentation, multicast and other IANA reserved IPv4 and IPv6 ranges with `400 UNSAFE_URL`. `isBlockedAddress(ip)` is the pure part.
+- Files: `server/src/utils/urlSafety.js`, `server/tests/urlSafety.test.js`
+- Tests: 6 suites, 144 tests passing (`npm --prefix server test`). Covers the TASKS.md cases (localhost, 127.0.0.1, 192.168.1.1, 169.254.169.254, ftp, a public URL) plus IPv6, IPv4-mapped IPv6, decimal and hex IP tricks, mixed DNS answers, DNS errors and the `allowPrivate` switch. No test uses the internet: public hostnames use a fake `lookup`.
+- Deviations from docs: none. The function's shape and DNS error handling are recorded under project-wide decisions.
+- Notes for next session: first run failed 8 tests because a `::ffff:0:0/96` rule made `net.BlockList` block every IPv4 address (it maps IPv4 and IPv4-mapped IPv6 both ways). Removed the rule; mapped addresses are still caught by the IPv4 rules, and tests prove it. 3.3 should call `assertSafeUrl` after Zod and before saving. The DNS gap was decided afterwards (see project-wide decisions: accept, first check records `DNS_FAILURE`). `assertSafeUrl` checks at one moment only; the checker in 4.2 must call it again before every check (DNS can change), and `fetch` does its own lookup, so a very fast DNS change between the two is still possible (DNS rebinding).
+
+### Task 3.1 Monitor, Check and Incident models (2026-12-19)
+- Done: three Mongoose models matching DATA_MODEL.md 3.2 to 3.4 field by field, with all six indexes: Monitor `{ userId: 1, createdAt: -1 }` and `{ isPaused: 1, nextCheckAt: 1 }`, Check `{ monitorId: 1, checkedAt: -1 }` and TTL `{ checkedAt: 1 }` (604800 s), Incident `{ monitorId: 1, startedAt: -1 }` and partial unique `{ monitorId: 1 }` where `status: "open"`.
+- Files: `server/src/models/Monitor.js`, `server/src/models/Check.js`, `server/src/models/Incident.js`, `server/tests/models.test.js`
+- Tests: 6 suites, 144 tests passing. `models.test.js` checks defaults, required fields, every rule, `toJSON` output against API.md 2.2, 2.4 and 2.5, reads the indexes back from MongoDB (including TTL seconds and the partial filter), and proves a second open incident for one monitor fails with code 11000 while resolved ones are unlimited.
+- Deviations from docs: none. `Incident.cause` is limited to the check error codes (DATA_MODEL says it is the error of the opening check). `durationSeconds` and `consecutiveFailures` have `min: 0`.
+- Notes for next session: nothing in the app loads these models yet, so a real `npm start` will not build their indexes until 3.3's monitor service requires them (agreed with Kartik; `server.js` unchanged). Indexes were verified through the test suite only. Cascade delete in 3.3 must delete from `Check` and `Incident` by `monitorId`. A duplicate open incident is an 11000 error on the incident index, which `errorHandler` currently turns into a 500 (only the email index maps to 409); the checker in 4.2 should treat it as "already open".
 
 ### Fixes from the 2.4 security review (2026-12-19)
 - Done: in production, `env.js` refuses a `JWT_SECRET` shorter than 32 characters. A request body over the 100 kb limit now returns `400 VALIDATION_ERROR` "Request body is too large" instead of `500 INTERNAL_ERROR`. Rate limiting stays a known limitation.

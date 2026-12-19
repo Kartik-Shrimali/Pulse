@@ -259,6 +259,8 @@ Unknown fields are rejected with `VALIDATION_ERROR`. Fields the server controls 
 
 **Errors:** `400 VALIDATION_ERROR`, `400 UNSAFE_URL`, `401 UNAUTHORIZED`, `409 MONITOR_LIMIT_REACHED`
 
+If the URL's hostname cannot be resolved (for example the domain does not exist yet), the monitor is still created. It is not an error here: its first check records `DNS_FAILURE`. This is safe because the checker runs the URL safety check again before every check, so a hostname that later resolves to a private address is recorded as `UNSAFE_URL` and never called.
+
 #### `GET /monitors/:id`
 **Auth:** required
 
@@ -296,6 +298,8 @@ Updates one or more settings. Only the fields sent are changed.
 ```
 
 **Errors:** `400 VALIDATION_ERROR`, `400 UNSAFE_URL`, `401 UNAUTHORIZED`, `404 NOT_FOUND`
+
+A new `url` whose hostname cannot be resolved is accepted, the same as in `POST /monitors`.
 
 #### `POST /monitors/:id/pause`
 **Auth:** required

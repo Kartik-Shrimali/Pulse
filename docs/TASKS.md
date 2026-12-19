@@ -103,12 +103,12 @@ Reference: `DATA_MODEL.md` 3.1, `API.md` 3.2, `ARCHITECTURE.md` 4.3.
 
 Reference: `DATA_MODEL.md` 3.2, `API.md` 3.3, `ARCHITECTURE.md` 4.4.
 
-- [ ] **3.1 Monitor, Check and Incident models**
+- [X] **3.1 Monitor, Check and Incident models**
   - Create all three models exactly as in `DATA_MODEL.md`, including every index (the TTL index on checks and the partial unique index on incidents).
   - **Done when:** models match the doc field by field, and the indexes appear in MongoDB after the app starts.
   - **Commit:** `feat(server): monitor, check and incident models`
 
-- [ ] **3.2 URL safety utility**
+- [X] **3.2 URL safety utility**
   - `utils/urlSafety.js` checks protocol, resolves the hostname with `dns.lookup` and rejects private, loopback, link-local and reserved addresses.
   - Unit tests for allowed and blocked cases (for example `http://localhost`, `http://127.0.0.1`, `http://192.168.1.1`, `http://169.254.169.254`, `ftp://example.com`, and a normal public URL).
   - **Done when:** all unit tests pass.
