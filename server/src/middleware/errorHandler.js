@@ -40,6 +40,13 @@ function errorHandler(err, req, res, next) {
     return sendError(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid', zodDetails(err));
   }
 
+  // MongoDB's duplicate key error from the unique email index on users
+  // (DATA_MODEL.md 3.1). Only the email key is mapped: a duplicate on any
+  // other index is unexpected and should surface as a 500, not be mislabelled.
+  if (err.code === 11000 && err.keyPattern && err.keyPattern.email) {
+    return sendError(res, 409, 'EMAIL_TAKEN', 'An account with this email already exists');
+  }
+
   // express.json() throws this for a body that is not valid JSON. It is the
   // client's mistake, so it must not look like a server failure.
   if (err.type === 'entity.parse.failed') {
