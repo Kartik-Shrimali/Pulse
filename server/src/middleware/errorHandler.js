@@ -1,0 +1,33 @@
+const { ApiError } = require('../utils/ApiError');
+
+function sendError(res, statusCode, code, message, details) {
+  const error = { code, message };
+  if (details !== undefined) error.details = details;
+  res.status(statusCode).json({ error });
+}
+
+// The last middleware: every error in the app ends up here and leaves in the
+// single shape described in API.md 1.5. Express recognises it as an error
+// handler because it takes four arguments, so `next` must stay in the list.
+function errorHandler(err, req, res, next) {
+  // A response that has already started cannot be replaced, so let Express
+  // close the connection instead.
+  if (res.headersSent) return next(err);
+
+  if (err instanceof ApiError) {
+    return sendError(res, err.statusCode, err.code, err.message, err.details);
+  }
+
+  // express.json() throws this for a body that is not valid JSON. It is the
+  // client's mistake, so it must not look like a server failure.
+  if (err.type === 'entity.parse.failed') {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Request body is not valid JSON');
+  }
+
+  // Anything else is a bug. The details stay in the server log; the client
+  // gets a generic message so stack traces and internals never leak.
+  console.error(err);
+  return sendError(res, 500, 'INTERNAL_ERROR', 'Something went wrong');
+}
+
+module.exports = { errorHandler };

@@ -56,7 +56,7 @@ Reference: `ARCHITECTURE.md` sections 3, 4.1, 4.2 and 7.
   - **Done when:** the server connects to a local MongoDB or Atlas and logs it. Removing `MONGODB_URI` gives a clear error.
   - **Commit:** `feat(server): config loading and database connection`
 
-- [ ] **1.3 App skeleton, health route and error handling**
+- [X] **1.3 App skeleton, health route and error handling**
   - `src/app.js` builds the Express app with JSON parsing and CORS (allowing `CLIENT_URL`).
   - `src/server.js` connects to the database, starts listening, and starts the checker only if `CHECKER_ENABLED` is `true` (the checker itself comes later).
   - Add `GET /api/health`.

@@ -6,8 +6,8 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 1.2 Config and database connection (awaiting Kartik's review)
-- **Next task:** 1.3 App skeleton, health route and error handling
+- **Last completed task:** 1.3 App skeleton, health route and error handling (awaiting Kartik's review)
+- **Next task:** 1.4 Test setup
 - **Tests:** not set up yet (Jest installed, configured in 1.4)
 - **Deployed:** no
 
@@ -17,6 +17,8 @@ Small decisions that are not in the docs but that every later task must follow (
 
 - Server uses **CommonJS** (`require` / `module.exports`), chosen in task 1.1 because Jest's ES module support is still experimental.
 - Installed major versions are Express 5, Mongoose 9, Zod 4 and Jest 30. Write code for these APIs, not older tutorials (for example Zod 4's `z.strictObject` / `.strict()` and Express 5's route path syntax).
+- Server modules use **named exports** (`module.exports = { app }`, `{ ApiError }`, `{ router }` and so on), matching `config/env.js` and `config/db.js`. Import with destructuring: `const { app } = require('./src/app')`.
+- A malformed JSON request body returns `400 VALIDATION_ERROR` ("Request body is not valid JSON"), decided in task 1.3. Zod, Mongoose and duplicate key errors get mapped in `errorHandler` in the tasks that first produce them (2.2, 2.3, 3.3).
 - Config (task 1.2): `MONGODB_URI`, `JWT_SECRET` and `CLIENT_URL` are required. The others default to `PORT=5000`, `JWT_EXPIRES_IN=7d`, `NODE_ENV=development`, `CHECKER_ENABLED=false`, `ALLOW_PRIVATE_URLS=false`. Booleans accept only the exact strings `true` / `false`. Read config via `const { env } = require('./config/env')`, never `process.env` directly.
 
 ## Known issues
@@ -37,6 +39,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Task 1.3 App skeleton, health route and error handling (2026-12-19)
+- Done: `app.js` builds the Express app (CORS for `CLIENT_URL`, JSON parsing, routes under `/api`, then `notFound` and `errorHandler`). `server.js` connects to MongoDB, then listens, and exits with code 1 if startup fails. `GET /api/health` returns `{ "status": "ok" }`. `ApiError`, `asyncHandler`, `notFound` and `errorHandler` produce the API.md 1.5 format, and unknown errors become a generic `500 INTERNAL_ERROR` that is logged on the server only.
+- Files: `server/src/app.js`, `server/src/server.js`, `server/src/routes/index.js`, `server/src/controllers/healthController.js`, `server/src/utils/ApiError.js`, `server/src/utils/asyncHandler.js`, `server/src/middleware/notFound.js`, `server/src/middleware/errorHandler.js`
+- Tests: no Jest yet (1.4). Manual scripts: `/api/health` gives 200 `{"status":"ok"}`, an unknown route gives 404 `ROUTE_NOT_FOUND`, a malformed JSON body gives 400 `VALIDATION_ERROR`, and a route that throws gives 500 `INTERNAL_ERROR` "Something went wrong" with no stack trace or original message in the body. `node src/server.js` connected to Atlas and listened on port 5000.
+- Deviations from docs: none. The malformed JSON handling and named exports are recorded under project-wide decisions.
+- Notes for next session: tests import with `const { app } = require('../src/app')`. Importing `app.js` loads `env.js`, so the Jest setup must set the env vars first (see the 1.2 notes). When `CHECKER_ENABLED` is true, `server.js` only logs a message; task 4.3 replaces that line with the scheduler start. The local `server/.env` currently has `CHECKER_ENABLED=true`.
 
 ### Task 1.2 Config and database connection (2026-12-19)
 - Done: `env.js` loads `server/.env`, checks every variable, lists all problems at once and exits with code 1. It also refuses `ALLOW_PRIVATE_URLS=true` when `NODE_ENV=production`. `db.js` connects with Mongoose and logs the database name, never the URI.
