@@ -46,6 +46,13 @@ Newest entry first. Use this format:
 - Notes for next session: anything the next task needs to know
 ```
 
+### Task 2.3 Sign up, login and auth middleware (2026-12-19)
+- Done: `POST /auth/signup` (bcrypt cost 10, 201 `{ token, user }`), `POST /auth/login` (same 401 `INVALID_CREDENTIALS` for unknown email and wrong password, with a dummy bcrypt compare so timing matches), `GET /auth/me`, the `auth` middleware, and the duplicate email → `409 EMAIL_TAKEN` branch in `errorHandler`.
+- Files: `server/src/services/authService.js`, `server/src/middleware/auth.js`, `server/src/controllers/authController.js`, `server/src/routes/authRoutes.js`, `server/src/routes/index.js`, `server/src/middleware/errorHandler.js`, `server/tests/auth.test.js`
+- Tests: 3 suites, 27 tests passing (`npm --prefix server test`), 10 of them new in `tests/auth.test.js`. Not yet checked in Postman / Thunder Client (Kartik's manual check).
+- Deviations from docs: none in behaviour. Responses include `updatedAt` on `user` (see Known issues). Messages the docs don't give were chosen: `EMAIL_TAKEN` "An account with this email already exists", `UNAUTHORIZED` "You need to log in" (no or malformed header) and "Your session is invalid or has expired" (bad, expired or orphaned token).
+- Notes for next session: 2.4 extends `tests/auth.test.js` (it already clears users in `beforeEach` and awaits `User.init()` so the unique index exists). Still to add in 2.4: the "passwordHash never appears in any response" sweep and the Security Reviewer pass. Protected routes in 3.3 use `router.use(auth)` and read `req.user.id`. `JWT_EXPIRES_IN` isn't format-checked at startup, so a bad value only fails (500) when the first token is signed.
+
 ### Task 2.2 Validation middleware (2026-12-19)
 - Done: `validate` middleware for `req.body` or `req.query`, a `ZodError` branch in `errorHandler` producing API.md 1.5 details, and `signupSchema` / `loginSchema` with the API.md 3.2 rules (strict, trimmed, email lowercased, signup password 8 to 72, login password non-empty).
 - Files: `server/src/middleware/validate.js`, `server/src/validators/authSchemas.js`, `server/src/middleware/errorHandler.js`, `server/tests/validate.test.js`
