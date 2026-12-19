@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 1.3 App skeleton, health route and error handling (awaiting Kartik's review)
-- **Next task:** 1.4 Test setup
-- **Tests:** not set up yet (Jest installed, configured in 1.4)
+- **Last completed task:** 1.4 Test setup (awaiting Kartik's review)
+- **Next task:** 2.1 User model
+- **Tests:** 1 suite, 1 test, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -20,6 +20,8 @@ Small decisions that are not in the docs but that every later task must follow (
 - Server modules use **named exports** (`module.exports = { app }`, `{ ApiError }`, `{ router }` and so on), matching `config/env.js` and `config/db.js`. Import with destructuring: `const { app } = require('./src/app')`.
 - A malformed JSON request body returns `400 VALIDATION_ERROR` ("Request body is not valid JSON"), decided in task 1.3. Zod, Mongoose and duplicate key errors get mapped in `errorHandler` in the tasks that first produce them (2.2, 2.3, 3.3).
 - Config (task 1.2): `MONGODB_URI`, `JWT_SECRET` and `CLIENT_URL` are required. The others default to `PORT=5000`, `JWT_EXPIRES_IN=7d`, `NODE_ENV=development`, `CHECKER_ENABLED=false`, `ALLOW_PRIVATE_URLS=false`. Booleans accept only the exact strings `true` / `false`. Read config via `const { env } = require('./config/env')`, never `process.env` directly.
+- Tests (task 1.4): the test database is pinned to MongoDB **8.0.9** (`config.mongodbMemoryServer.version` in `server/package.json`) instead of mongodb-memory-server's default 8.3.16 rapid release, so tests run on a long-term release. Test env vars are set in `tests/setup/env.js` before the app loads, so `server/.env` is never used by tests.
+- Under Jest, every Mongoose connection must pass `{ runtimeAdapters: { os: require('os') } }`. The MongoDB driver loads `os` with `import()`, which Jest's CommonJS sandbox blocks; the driver then sends empty client metadata and MongoDB rejects it with "Missing required sub-document 'driver'". `tests/setup/db.js` already does this; any test that opens its own connection must do the same.
 
 ## Known issues
 
