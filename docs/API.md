@@ -131,7 +131,7 @@ Every error uses the same shape:
   "resolution": "recovered"
 }
 ```
-An open incident has `status: "open"` and `resolvedAt`, `durationSeconds` and `resolution` set to `null`.
+An open incident has `status: "open"` and `resolvedAt`, `durationSeconds` and `resolution` set to `null`. A resolved incident's `resolution` is `recovered`, `paused` or `url_changed`.
 
 ## 3. Endpoints
 
@@ -284,7 +284,7 @@ Updates one or more settings. Only the fields sent are changed.
 **Body** Any of `name`, `url`, `intervalMinutes`, `timeoutSeconds`, `expectedStatusCode`, with the same rules as create. At least one field is required. Unknown fields are rejected.
 
 **Side effects** (from `DATA_MODEL.md`)
-- New `url`: `status` becomes `pending`, `consecutiveFailures` becomes 0, `nextCheckAt` becomes now.
+- New `url`: `status` becomes `pending`, `consecutiveFailures` becomes 0, `nextCheckAt` becomes now, and any open incident is resolved with `resolution: "url_changed"`.
 - New `intervalMinutes`: `nextCheckAt` becomes now plus the new interval.
 
 **200**

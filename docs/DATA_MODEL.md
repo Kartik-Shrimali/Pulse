@@ -113,7 +113,7 @@ After a single failure, `status` does not change yet. Only `consecutiveFailures`
 **Rules**
 - A user can have at most 10 monitors. This is checked in the monitor service before creating one, and returns `409 MONITOR_LIMIT_REACHED`.
 - Changing `intervalMinutes` sets `nextCheckAt` to now plus the new interval.
-- Changing `url` resets `status` to `pending`, `consecutiveFailures` to 0 and `nextCheckAt` to now, because old results no longer describe the new URL.
+- Changing `url` resets `status` to `pending`, `consecutiveFailures` to 0 and `nextCheckAt` to now, because old results no longer describe the new URL. It also resolves any open incident (see section 3.4).
 - Resuming a paused monitor resets `status` to `pending`, `consecutiveFailures` to 0 and `nextCheckAt` to now, so it gets checked straight away.
 - Pausing a monitor resolves any open incident (see section 3.4).
 - Deleting a monitor also deletes all of its checks and incidents.
@@ -149,7 +149,7 @@ TTL indexes must be on a single date field, which is why the TTL index is separa
 | `resolvedAt` | Date or null | No | Time the incident was resolved |
 | `durationSeconds` | Number or null | No | `resolvedAt` minus `startedAt`, in seconds. Set when resolved |
 | `cause` | String | Yes | The error from the check that opened the incident, for example `TIMEOUT` |
-| `resolution` | String or null | No | `recovered` (a check succeeded) or `paused` (the user paused the monitor) |
+| `resolution` | String or null | No | `recovered` (a check succeeded), `paused` (the user paused the monitor) or `url_changed` (the user changed the monitor's URL) |
 | `createdAt` | Date | Auto | |
 | `updatedAt` | Date | Auto | |
 
@@ -162,6 +162,7 @@ TTL indexes must be on a single date field, which is why the TTL index is separa
 **Rules**
 - Incidents are not deleted by a TTL index. They are small and rare, and the history is useful. They are deleted only when their monitor is deleted.
 - When a monitor is paused while an incident is open, the incident is resolved with `resolution: "paused"` and `resolvedAt` set to the pause time. This stops the duration from including time when the monitor was not being checked.
+- When a monitor's `url` is changed while an incident is open, the incident is resolved with `resolution: "url_changed"` and `resolvedAt` set to the time of the change. The old incident described the old URL, so it should not stay open for the new one.
 
 ## 4. Example documents
 
@@ -261,6 +262,7 @@ The MongoDB Atlas free cluster allows 512 MB, so Pulse can hold around 25 users 
 |---|---|
 | Run a check | Insert a check, update the monitor, and possibly create or resolve an incident |
 | Pause a monitor | Update the monitor, resolve any open incident |
+| Change a monitor's URL | Update the monitor, resolve any open incident |
 | Delete a monitor | Delete the monitor, all its checks and all its incidents |
 
 These are done as a sequence of normal writes, not in a MongoDB transaction. If the server crashed in the middle, the worst result would be a few leftover check documents (which the TTL index removes) or a monitor whose state is corrected by its next check. Transactions would add complexity for little benefit at this scale, and this trade-off is noted in the README.

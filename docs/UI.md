@@ -193,7 +193,7 @@ Top to bottom:
 6. `ResponseTimeChart`.
 7. Two cards side by side (wrapping on smaller screens, roughly 3 to 2 width ratio):
    - **Recent checks** table: Time, Result (Up in `accent`, Down in `danger`), Status, Response, Error (error codes in `danger-text`). Empty values show "none" in `text-muted`.
-   - **Incidents** list: each item has a title ("Ongoing" in `danger-text`, or "Resolved · recovered" / "Resolved · paused"), the duration on the right in mono, and a muted line with start (and end) time plus the cause.
+   - **Incidents** list: each item has a title ("Ongoing" in `danger-text`, or "Resolved · recovered" / "Resolved · paused" / "Resolved · url changed"), the duration on the right in mono, and a muted line with start (and end) time plus the cause.
 8. Delete asks for confirmation with a simple dialog before calling the API ("Delete {name}? This also deletes its check history and incidents.").
 
 ### 4.4 Add monitor (`/monitors/new`) and Edit monitor (`/monitors/:id/edit`)
