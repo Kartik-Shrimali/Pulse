@@ -9,6 +9,7 @@ A record of real Code0 sessions during the development of Pulse. The "AI develop
 | # | Date | Task | Code0 feature used | Outcome in one line |
 |---|---|---|---|---|
 | 1 | 2026-12-19 | 0.2 | Chat, Planned mode, Tasks | Found 4 logic gaps and ~10 mismatches in the docs, fixed on a branch and merged |
+| 2 | 2026-12-19 | 1.4 | Planned mode, Tasks | Traced a Jest and MongoDB driver connection bug to its root cause, fixed with one line in the test setup |
 
 ## Entries
 
@@ -51,3 +52,18 @@ Newest entry first. Use this format:
 ![Code0 docs review, part 1](code0-screenshots/1-docs-review-a.png)
 ![Code0 docs review, part 2](code0-screenshots/1-docs-review-b.png)
 ![Approved plan with all tasks done](code0-screenshots/1-docs-review-plan.png)
+
+
+### 2. Debugging the test database connection (Task 1.4, 2026-12-19)
+
+**Code0 feature:** Planned mode with Tasks, revised plans during debugging
+
+**Situation:** Setting up Jest with an in-memory MongoDB. The first test kept failing to connect with "Missing required sub-document 'driver' in the client metadata document".
+
+**What I asked:** First to pin the test database to the long-term MongoDB 8.0 release, which I expected to be the cause, and if that failed, to run one diagnostic script to find the real cause.
+
+**What Code0 did or said:** Pinning 8.0.9 did not fix it. Its diagnostic script connected fine outside Jest, which proved the database and driver were OK. It then traced the driver's code: the driver loads Node's os module with a dynamic import(), Jest's sandbox blocks that, the driver silently sends empty client information, and MongoDB rejects the connection. It offered two fixes: pass the os module to the driver directly in the test setup, or run Jest with an experimental Node flag.
+
+**What I verified myself:** I checked that the fix only touches the test setup and not the real server connection, and ran npm test myself to confirm it passes.
+
+**Outcome:** I chose to pass the os module in the test setup, because the alternative depends on an experimental flag and prints a warning on every run. I kept the 8.0.9 pin since long-term releases are a sensible default for tests. Tests now pass in about 6 seconds. The rule is recorded in PROGRESS.md so later tests use the same option.

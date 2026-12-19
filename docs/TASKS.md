@@ -64,7 +64,7 @@ Reference: `ARCHITECTURE.md` sections 3, 4.1, 4.2 and 7.
   - **Done when:** `/api/health` returns `{ "status": "ok" }`, an unknown route returns `404 ROUTE_NOT_FOUND` in the correct format, and a test error thrown in a route returns `500 INTERNAL_ERROR` without leaking the stack trace.
   - **Commit:** `feat(server): app skeleton, health route and central error handling`
 
-- [ ] **1.4 Test setup**
+- [X] **1.4 Test setup**
   - Configure Jest with mongodb-memory-server so each test file gets a clean database.
   - Write the first test: `GET /api/health` returns 200.
   - **Done when:** `npm test` passes.
