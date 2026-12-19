@@ -147,7 +147,7 @@ Each monitor has a `nextCheckAt` time stored in the database.
 1. `node-cron` runs a **tick** every 30 seconds.
 2. Each tick asks MongoDB for active monitors where `nextCheckAt` is now or in the past.
 3. Each due monitor is checked. Checks run in parallel with `Promise.allSettled`, with at most 10 at a time, so one slow URL does not hold up the rest and one failure does not stop the others.
-4. After each check, `nextCheckAt` is set to now plus the monitor's interval.
+4. After each check, `nextCheckAt` is set to the previous `nextCheckAt` plus the monitor's interval. If that time is not in the future (for example after the server was down for a while), it is set to now plus the interval instead. Basing it on the scheduled time rather than the time the check finished keeps a 1 minute monitor on a 1 minute rhythm. Otherwise the small delay of each check would push the next due time just past a tick, and the monitor would only be checked about every 90 seconds.
 5. A flag prevents a new tick from starting while the previous one is still running.
 
 Storing `nextCheckAt` in the database, instead of one in-memory timer per monitor, means the schedule survives a server restart and every monitor can have its own interval with a single simple loop.

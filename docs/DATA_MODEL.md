@@ -93,7 +93,7 @@ Relationships are stored as references (an id pointing to another document), not
 | `consecutiveFailures` | Number | Yes | 0 | Failed checks in a row. Reset to 0 on any successful check |
 | `lastCheckedAt` | Date or null | No | null | Time of the most recent check |
 | `lastResponseTimeMs` | Number or null | No | null | Response time of the most recent successful check |
-| `nextCheckAt` | Date | Yes | now | When the checker should check this monitor next |
+| `nextCheckAt` | Date | Yes | now | When the checker should check this monitor next. After a check it becomes the previous `nextCheckAt` plus the interval, or now plus the interval if that is already in the past (see `ARCHITECTURE.md` 5.1) |
 | `createdAt` | Date | Auto | | |
 | `updatedAt` | Date | Auto | | |
 
