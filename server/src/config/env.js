@@ -1,5 +1,6 @@
 const path = require('path');
 const dotenv = require('dotenv');
+const jwt = require('jsonwebtoken');
 
 // Resolve the path from this file, not the working directory, so the server
 // finds server/.env no matter where it is started from. dotenv never overrides
@@ -46,6 +47,27 @@ function parsePort(value, problems) {
   return port;
 }
 
+// Asks jsonwebtoken itself, by signing a throwaway token, so the rule is
+// exactly the one used when real tokens are signed and a bad value fails at
+// startup instead of on the first sign up (500). A value of only digits is
+// refused because jsonwebtoken reads a string like "120" as 120 milliseconds,
+// and anything under 1 second would make every token expire at once.
+function parseExpiresIn(value, problems) {
+  let lifetimeSeconds = 0;
+  if (!/^\d+$/.test(value)) {
+    try {
+      const { iat, exp } = jwt.decode(jwt.sign({}, 'startup-check', { expiresIn: value }));
+      lifetimeSeconds = exp - iat;
+    } catch {
+      // Not a time jsonwebtoken understands; reported below.
+    }
+  }
+  if (!(lifetimeSeconds >= 1)) {
+    problems.push('JWT_EXPIRES_IN must be a time with a unit, for example 7d or 12h');
+  }
+  return value;
+}
+
 // Collects every problem before failing, so one restart shows all of them.
 // Takes the source as an argument so tests can pass a fake environment.
 function loadEnv(source) {
@@ -61,7 +83,7 @@ function loadEnv(source) {
     PORT: parsePort(readValue(source, 'PORT'), problems),
     MONGODB_URI: readValue(source, 'MONGODB_URI'),
     JWT_SECRET: readValue(source, 'JWT_SECRET'),
-    JWT_EXPIRES_IN: readValue(source, 'JWT_EXPIRES_IN'),
+    JWT_EXPIRES_IN: parseExpiresIn(readValue(source, 'JWT_EXPIRES_IN'), problems),
     CLIENT_URL: readValue(source, 'CLIENT_URL'),
     NODE_ENV: readValue(source, 'NODE_ENV'),
   };

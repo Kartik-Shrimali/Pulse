@@ -1,3 +1,4 @@
+const dns = require('dns');
 const mongoose = require('mongoose');
 const { Monitor } = require('../src/models/Monitor');
 const { Check } = require('../src/models/Check');
@@ -131,6 +132,31 @@ describe('a failed check', () => {
     expect(result.check.responseTimeMs).toBeNull();
     // Gave up at about 1 s instead of waiting the full 3 s.
     expect(tookMs).toBeLessThan(2500);
+  });
+
+  test('with URL safety on, a DNS lookup that never answers times out after timeoutSeconds', async () => {
+    // A fake lookup that never resolves, so no real DNS is used.
+    const lookup = jest.spyOn(dns.promises, 'lookup').mockImplementation(() => new Promise(() => {}));
+    try {
+      const monitor = await Monitor.create({
+        userId,
+        name: 'Slow DNS',
+        url: 'https://slow-dns.example.com/',
+        timeoutSeconds: 1,
+      });
+
+      const started = Date.now();
+      const result = await runCheck(monitor);
+      const tookMs = Date.now() - started;
+
+      expect(lookup).toHaveBeenCalled();
+      expect(result.check.result).toBe('down');
+      expect(result.check.error).toBe('TIMEOUT');
+      expect(result.check.responseTimeMs).toBeNull();
+      expect(tookMs).toBeLessThan(2500);
+    } finally {
+      lookup.mockRestore();
+    }
   });
 
   test('nothing listening is CONNECTION_REFUSED', async () => {

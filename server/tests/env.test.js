@@ -50,3 +50,25 @@ describe('JWT_SECRET length in production', () => {
     expect(message).not.toContain(SHORT_SECRET_PROBLEM);
   });
 });
+
+const EXPIRES_IN_PROBLEM = 'JWT_EXPIRES_IN must be a time with a unit, for example 7d or 12h';
+
+describe('JWT_EXPIRES_IN format', () => {
+  it('defaults to 7d when not set', () => {
+    expect(loadEnv(baseEnv()).JWT_EXPIRES_IN).toBe('7d');
+  });
+
+  it.each(['7d', '12h', '30m', '90s', '2 days'])('accepts %s', (value) => {
+    expect(loadEnv(baseEnv({ JWT_EXPIRES_IN: value })).JWT_EXPIRES_IN).toBe(value);
+  });
+
+  // 120 would mean 120 milliseconds to jsonwebtoken; 0d, -1d and 500ms give
+  // tokens that are already expired; the rest are not times at all.
+  it.each(['120', '0d', '-1d', '500ms', '7 dayz', 'forever'])('refuses %s', (value) => {
+    expect(() => loadEnv(baseEnv({ JWT_EXPIRES_IN: value }))).toThrow(EXPIRES_IN_PROBLEM);
+  });
+
+  it('never puts the bad value in the message', () => {
+    expect(() => loadEnv(baseEnv({ JWT_EXPIRES_IN: 'forever' }))).not.toThrow(/forever/);
+  });
+});
