@@ -121,12 +121,12 @@ Reference: `DATA_MODEL.md` 3.2, `API.md` 3.3, `ARCHITECTURE.md` 4.4.
   - **Done when:** all endpoints work in Postman and match `API.md` (apart from stats).
   - **Commit:** `feat(server): monitor crud endpoints`
 
-- [ ] **3.4 Pause and resume**
+- [X] **3.4 Pause and resume**
   - `POST /monitors/:id/pause` and `POST /monitors/:id/resume` with the behaviour in `API.md`, including resolving an open incident on pause.
   - **Done when:** both endpoints work and calling either twice is safe.
   - **Commit:** `feat(server): pause and resume monitors`
 
-- [ ] **3.5 Monitor tests**
+- [X] **3.5 Monitor tests**
   - Tests for create, list, read, update, delete, validation errors, unsafe URLs, the 10 monitor limit, pause and resume, cascade delete, and that user B cannot read, update, pause or delete user A's monitor.
   - **Done when:** all tests pass.
   - **Code0:** use Code0 Functions to trace a `POST /monitors` request from route to database. Check that the trace matches the request flow in `ARCHITECTURE.md` 4.1.
