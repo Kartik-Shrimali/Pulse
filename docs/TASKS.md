@@ -210,18 +210,18 @@ Reference: `ARCHITECTURE.md` section 6.
 
 ## Phase 7. Frontend pages
 
-- [ ] **7.1 Login and sign up pages**
+- [X] **7.1 Login and sign up pages**
   - Forms with basic validation, clear error messages from the API, a loading state on submit and links between the two pages.
   - **Done when:** a user can sign up, log out and log back in, and errors like a taken email show properly.
   - **Commit:** `feat(client): login and signup pages`
 
-- [ ] **7.2 Shared UI components**
+- [X] **7.2 Shared UI components**
   - `StatusBadge` (up, down, pending, paused), `StatTile`, `Logo`, `Header` (with logout button) as part of a page layout, `Alert`, and simple loading and error components.
   - Formatting helpers in `utils/` for percentages, durations ("12 min"), and relative times ("2 min ago").
   - **Done when:** components render correctly with sample data.
   - **Commit:** `feat(client): shared components and formatting helpers`
 
-- [ ] **7.3 Dashboard**
+- [X] **7.3 Dashboard**
   - Lists monitors with status, 24 hour uptime, average response time and time since last check. Empty state for new users. `usePolling` refreshes every 30 seconds.
   - **Done when:** the dashboard shows real monitors and updates by itself when a status changes.
   - **Commit:** `feat(client): dashboard with polling`

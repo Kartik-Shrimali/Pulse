@@ -1,27 +1,94 @@
-import { useEffect } from 'react';
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { useAuth } from '../context/AuthContext.jsx';
+import { getApiError } from '../api/client.js';
+import { splitApiError, validateLogin } from '../utils/validation.js';
+import AuthLayout from '../components/AuthLayout.jsx';
+import Alert from '../components/Alert.jsx';
+import Button from '../components/Button.jsx';
+import FormField from '../components/FormField.jsx';
 
-// Placeholder for task 6.2. The real form is built in task 7.1.
+const FIELDS = ['email', 'password'];
+
 export default function Login() {
-  useEffect(() => {
-    document.title = 'Log in · Pulse';
-  }, []);
+  const { login } = useAuth();
+  const location = useLocation();
+  const [values, setValues] = useState({ email: '', password: '' });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setValues((current) => ({ ...current, [name]: value }));
+    // The old message no longer describes what is typed now.
+    setFieldErrors((current) => ({ ...current, [name]: undefined }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (isSubmitting) return;
+
+    const errors = validateLogin(values);
+    setFieldErrors(errors);
+    setFormError(null);
+    if (Object.keys(errors).length > 0) return;
+
+    setIsSubmitting(true);
+    try {
+      // On success AuthContext becomes authenticated and AuthLayout
+      // redirects; nothing else to do here.
+      await login({ email: values.email.trim(), password: values.password });
+    } catch (error) {
+      // INVALID_CREDENTIALS has no details, so it lands in the Alert, as in
+      // the design. Network errors do too.
+      const split = splitApiError(getApiError(error), FIELDS);
+      setFieldErrors(split.fieldErrors);
+      setFormError(split.formError);
+      setIsSubmitting(false);
+    }
+  }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[420px] flex-col justify-center px-6 py-16">
-      <h1 className="text-center text-[26px] font-bold tracking-[-0.02em]">Log in to Pulse</h1>
-      <p className="mt-2 text-center text-text-muted">
-        Know when your services go down, before your users do.
-      </p>
-      <div className="mt-7 rounded-xl border border-border bg-surface p-7 text-center text-text-muted">
-        The login form arrives in task 7.1.
-      </div>
-      <p className="mt-6 text-center text-text-muted">
-        No account yet?{' '}
-        <Link to="/signup" className="font-semibold text-accent-hover">
-          Sign up
-        </Link>
-      </p>
-    </main>
+    <AuthLayout
+      title="Log in to Pulse"
+      pageTitle="Log in"
+      footer={
+        <>
+          No account yet?{' '}
+          {/* state is passed on so sign up also returns the user to the page they wanted. */}
+          <Link to="/signup" state={location.state} className="font-semibold text-accent-hover">
+            Sign up
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+        {formError && <Alert>{formError}</Alert>}
+        <FormField
+          id="email"
+          name="email"
+          type="email"
+          label="Email"
+          autoComplete="email"
+          value={values.email}
+          onChange={handleChange}
+          error={fieldErrors.email}
+        />
+        <FormField
+          id="password"
+          name="password"
+          type="password"
+          label="Password"
+          autoComplete="current-password"
+          value={values.password}
+          onChange={handleChange}
+          error={fieldErrors.password}
+        />
+        <Button type="submit" disabled={isSubmitting} className="w-full">
+          {isSubmitting ? 'Logging in...' : 'Log in'}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }
