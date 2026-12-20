@@ -144,7 +144,9 @@ function MonitorsOverview({ monitors, refreshError }) {
       <section aria-label="Summary" className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatTile label="Total" value={counts.total} />
         <StatTile label="Up" value={counts.up} tone="up" />
-        <StatTile label="Down" value={counts.down} tone="down" />
+        {/* Red only when something is actually down: a red "0" would look
+            like an alarm on a healthy dashboard. */}
+        <StatTile label="Down" value={counts.down} tone={counts.down > 0 ? 'down' : 'default'} />
         <StatTile label="Paused" value={counts.paused} tone="paused" />
       </section>
       <MonitorTable monitors={monitors} />

@@ -33,6 +33,7 @@ const MIN_BAND_PX = 6;
 const FALLBACK_PLOT_WIDTH = 1000;
 // With no successful check there is nothing to scale the y axis by, and
 // Recharts would drop its labels. This keeps a readable 0 to 400 ms axis.
+// It only works together with allowDataOverflow on the YAxis (see there).
 const EMPTY_Y_DOMAIN = [0, 400];
 const EMPTY_Y_TICKS = [0, 100, 200, 300, 400];
 
@@ -204,6 +205,12 @@ export default function ResponseTimeChart({ checks, now }) {
                   allowDecimals={false}
                   domain={hasResponseTimes ? [0, 'auto'] : EMPTY_Y_DOMAIN}
                   ticks={hasResponseTimes ? undefined : EMPTY_Y_TICKS}
+                  // Recharts only uses a fixed domain without data when
+                  // allowDataOverflow is on; otherwise it throws the domain
+                  // away, the y axis gets no scale, and neither the labels nor
+                  // the full-height downtime band are drawn. It stays off when
+                  // there is data, so a slow check above 400 ms is never cut.
+                  allowDataOverflow={!hasResponseTimes}
                 />
                 {bands.map((band) => (
                   <ReferenceArea

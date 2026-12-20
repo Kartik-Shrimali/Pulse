@@ -119,7 +119,7 @@ Pill with a 7px dot and a label. Props: `status` (`up`, `down`, `pending`) and `
 If `isPaused` is true, always show Paused, whatever `status` says.
 
 ### 3.5 `StatTile`
-Card (`surface`, border, radius 12, padding 18px 20px) with a 13px muted label and a large value. The "Down" tile on the dashboard uses `danger-surface`, `danger-border`, label colour `#F3A7A0` and value colour `danger`. The "Up" value is `accent`, the "Paused" value is `text-muted`.
+Card (`surface`, border, radius 12, padding 18px 20px) with a 13px muted label and a large value. The "Down" tile on the dashboard, when its count is 1 or more, uses `danger-surface`, `danger-border`, label colour `#F3A7A0` and value colour `danger`. With a count of 0 it looks like the Total tile (`surface`, normal label and value colours). The "Up" value is `accent`, the "Paused" value is `text-muted`.
 
 ### 3.6 Card and table
 - Cards: `surface` background, 1px `border`, radius 12, `overflow: hidden`.
