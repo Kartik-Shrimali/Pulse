@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -9,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { formatClockTime, formatResponseTime } from '../utils/format.js';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import SectionCard from './SectionCard.jsx';
 
 // Recharts draws SVG and needs real colour values, not Tailwind classes.
@@ -21,6 +23,18 @@ const DOWNTIME_FILL = 'rgba(248,81,73,0.18)'; // UI.md 3.10
 
 const HOUR = 60 * 60 * 1000;
 const WINDOW = 24 * HOUR;
+
+const MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
+const Y_AXIS_WIDTH = 64;
+// On a 24 hour axis a 3 minute outage is about 2px on desktop and under 1px
+// on a phone, so it would be invisible. Every band is drawn at least this wide.
+const MIN_BAND_PX = 6;
+// Used before the chart has measured itself (the first render).
+const FALLBACK_PLOT_WIDTH = 1000;
+// With no successful check there is nothing to scale the y axis by, and
+// Recharts would drop its labels. This keeps a readable 0 to 400 ms axis.
+const EMPTY_Y_DOMAIN = [0, 400];
+const EMPTY_Y_TICKS = [0, 100, 200, 300, 400];
 
 // checks come newest first from the API; the chart wants oldest first.
 // A failed check has responseTimeMs null, so the line breaks there.
@@ -49,6 +63,41 @@ function findDowntime(checks, now) {
   }
   if (start !== null) bands.push({ start, end: now });
   return bands;
+}
+
+// Makes every band at least minMs wide so it can be seen. A short band grows
+// around its middle and stays inside the window; bands that then overlap are
+// merged, so the red never doubles up. Only the drawing changes: the real
+// times are still in the checks table and the incident list.
+function widenBands(bands, minMs, windowStart, windowEnd) {
+  const widened = bands
+    .map(({ start, end }) => {
+      let from = Math.max(start, windowStart);
+      let to = Math.min(end, windowEnd);
+      if (to - from < minMs) {
+        const middle = (from + to) / 2;
+        from = middle - minMs / 2;
+        to = middle + minMs / 2;
+        if (from < windowStart) {
+          from = windowStart;
+          to = windowStart + minMs;
+        }
+        if (to > windowEnd) {
+          to = windowEnd;
+          from = windowEnd - minMs;
+        }
+      }
+      return { start: from, end: to };
+    })
+    .sort((a, b) => a.start - b.start);
+
+  const merged = [];
+  for (const band of widened) {
+    const last = merged[merged.length - 1];
+    if (last && band.start <= last.end) last.end = Math.max(last.end, band.end);
+    else merged.push({ ...band });
+  }
+  return merged;
 }
 
 function formatXTick(time, now) {
@@ -103,8 +152,24 @@ function describe(checks) {
 // Response time over the last 24 hours (UI.md 3.10). checks are the
 // monitor's checks since 24 hours ago, newest first, as the API sends them.
 export default function ResponseTimeChart({ checks, now }) {
+  // Under 640px five x labels overlap, so phones get three.
+  const isWide = useMediaQuery('(min-width: 640px)');
+  // Width of the plotting area in px, measured by ResponsiveContainer.
+  const [plotWidth, setPlotWidth] = useState(null);
+
   const start = now - WINDOW;
-  const ticks = [start, now - 18 * HOUR, now - 12 * HOUR, now - 6 * HOUR, now];
+  const ticks = isWide
+    ? [start, now - 18 * HOUR, now - 12 * HOUR, now - 6 * HOUR, now]
+    : [start, now - 12 * HOUR, now];
+
+  const points = toPoints(checks);
+  const hasResponseTimes = points.some((point) => point.responseTimeMs !== null);
+  const minBandMs = (MIN_BAND_PX / (plotWidth ?? FALLBACK_PLOT_WIDTH)) * WINDOW;
+  const bands = widenBands(findDowntime(checks, now), minBandMs, start, now);
+
+  function handleResize(width) {
+    setPlotWidth(Math.max(1, width - Y_AXIS_WIDTH - MARGIN.left - MARGIN.right));
+  }
 
   return (
     <SectionCard title="Response time, last 24 hours" aside={<Legend />}>
@@ -115,8 +180,8 @@ export default function ResponseTimeChart({ checks, now }) {
           </p>
         ) : (
           <div role="img" aria-label={describe(checks)} className="h-[240px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={toPoints(checks)} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <ResponsiveContainer width="100%" height="100%" onResize={handleResize}>
+              <LineChart data={points} margin={MARGIN}>
                 <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis
                   dataKey="time"
@@ -135,15 +200,17 @@ export default function ResponseTimeChart({ checks, now }) {
                   tick={{ fill: AXIS_TEXT, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
                   axisLine={false}
                   tickLine={false}
-                  width={64}
+                  width={Y_AXIS_WIDTH}
                   allowDecimals={false}
+                  domain={hasResponseTimes ? [0, 'auto'] : EMPTY_Y_DOMAIN}
+                  ticks={hasResponseTimes ? undefined : EMPTY_Y_TICKS}
                 />
-                {findDowntime(checks, now).map((band) => (
+                {bands.map((band) => (
                   <ReferenceArea
                     key={band.start}
-                    // A band that began before the window is cut at its edge,
-                    // or Recharts would drop it.
-                    x1={Math.max(band.start, start)}
+                    // widenBands keeps every band inside the window; one
+                    // outside it would be dropped by Recharts.
+                    x1={band.start}
                     x2={band.end}
                     fill={DOWNTIME_FILL}
                     fillOpacity={1}

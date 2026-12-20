@@ -30,7 +30,7 @@ export default function AuthLayout({ title, pageTitle, footer, children }) {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[420px] flex-col justify-center px-6 py-16">
+    <main className="mx-auto flex min-h-screen w-full max-w-[420px] flex-col justify-center px-5 py-16 sm:px-6">
       <div className="flex justify-center">
         <Logo size={48} showName={false} />
       </div>

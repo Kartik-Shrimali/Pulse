@@ -208,6 +208,8 @@ Top to bottom:
 
 - Design width is 1440px; the layout must also work at 390px (phone).
 - Containers are fluid up to their max width. No fixed pixel widths on page roots.
+- Under 640px, every page container and the header use 20px horizontal padding (instead of 32px, or 24px on the form and login pages), so tables and the chart have room on a phone. Card padding inside stays as in section 2.3.
+- The response time chart shows three x axis labels under 640px (24h ago, 12h, Now) instead of five, so they don't overlap.
 - Header items wrap. Title rows wrap so buttons drop under the title.
 - Stat tile grids: 4 columns on desktop, 2 columns under 768px.
 - Detail page bottom cards stack under each other on small screens.

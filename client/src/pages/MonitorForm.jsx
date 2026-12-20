@@ -75,9 +75,11 @@ function MonitorForm({ id }) {
   const isEdit = Boolean(id);
   const source = useFormSource(id);
 
+  const monitorName = source.monitor?.name;
   useEffect(() => {
-    document.title = `${isEdit ? 'Edit monitor' : 'Add monitor'} · Pulse`;
-  }, [isEdit]);
+    if (!isEdit) document.title = 'Add monitor · Pulse';
+    else document.title = monitorName ? `Edit ${monitorName} · Pulse` : 'Edit monitor · Pulse';
+  }, [isEdit, monitorName]);
 
   const backTo = isEdit ? `/monitors/${id}` : '/';
   const backLabel = isEdit ? 'Back to monitor' : 'All monitors';
@@ -107,7 +109,7 @@ function MonitorForm({ id }) {
   }
 
   return (
-    <main className="mx-auto flex max-w-[600px] flex-col gap-6 px-6 pt-10 pb-16">
+    <main className="mx-auto flex max-w-[600px] flex-col gap-6 px-5 pt-10 pb-16 sm:px-6">
       <BackLink to={backTo}>{backLabel}</BackLink>
       <div>
         <h1 className="text-[28px] font-bold tracking-[-0.02em]">{isEdit ? 'Edit monitor' : 'Add monitor'}</h1>

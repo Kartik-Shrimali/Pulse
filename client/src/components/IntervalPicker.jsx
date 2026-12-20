@@ -15,7 +15,8 @@ export default function IntervalPicker({ name, options, value, onChange, error }
             <label
               key={minutes}
               className={[
-                'flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-[11px]',
+                // px-2 on phones: three boxes share about 290px at a 390px screen.
+                'flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-[11px] sm:px-3',
                 isSelected
                   ? 'border-accent bg-accent-tint font-semibold text-accent-hover'
                   : 'border-border-strong text-text-secondary',

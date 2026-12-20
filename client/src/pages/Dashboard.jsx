@@ -66,7 +66,7 @@ function MonitorRow({ monitor, now }) {
       <td className="px-5 py-4">
         <Link
           to={`/monitors/${monitor.id}`}
-          className={`rounded font-semibold hover:text-accent-hover ${isPaused ? 'text-text-muted' : 'text-text'}`}
+          className={`rounded font-semibold break-words hover:text-accent-hover ${isPaused ? 'text-text-muted' : 'text-text'}`}
         >
           {monitor.name}
         </Link>
@@ -173,7 +173,7 @@ export default function Dashboard() {
   }
 
   return (
-    <main className="mx-auto flex max-w-[1200px] flex-col gap-7 px-8 pt-10 pb-16">
+    <main className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 pt-10 pb-16 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-bold tracking-[-0.02em]">Monitors</h1>

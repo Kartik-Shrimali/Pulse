@@ -16,7 +16,7 @@ export default function ProtectedRoute() {
   if (status === 'error') {
     return (
       <ErrorState
-        className="px-6"
+        className="px-5 sm:px-6"
         message="Could not reach the server. Check your connection and try again."
         onRetry={retry}
       />

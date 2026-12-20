@@ -238,7 +238,7 @@ Reference: `ARCHITECTURE.md` section 6.
   - **Code0:** ask Code0 to explain how data flows from the detail page through the API client to the stats service. Check its explanation against the code.
   - **Commit:** `feat(client): monitor detail page with chart`
 
-- [ ] **7.6 Responsive and polish pass**
+- [X] **7.6 Responsive and polish pass**
   - Check every page on a phone sized screen. Fix layout issues, add page titles and make sure loading, error and empty states exist everywhere.
   - **Done when:** every page is usable on mobile and desktop.
   - **Commit:** `style(client): responsive layout and polish`

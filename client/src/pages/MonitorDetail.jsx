@@ -137,7 +137,7 @@ function MonitorDetail({ id }) {
   }
 
   return (
-    <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-8 pt-8 pb-16">
+    <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 pt-8 pb-16 sm:px-8">
       <BackLink to="/">All monitors</BackLink>
       {content}
       {data && (
@@ -298,7 +298,7 @@ function IncidentItem({ incident, now, isFirst }) {
         <p className={`font-semibold ${isOpen ? 'text-danger-text' : 'text-text'}`}>{title}</p>
         <p className="shrink-0 font-mono text-text-secondary">{formatDuration(seconds)}</p>
       </div>
-      <p className="mt-1 text-[13px] text-text-muted">
+      <p className="mt-1 text-[13px] break-words text-text-muted">
         {formatTimeRange(incident.startedAt, incident.resolvedAt, now)} ·{' '}
         <span className="font-mono">{incident.cause}</span>
       </p>
