@@ -150,13 +150,13 @@ Reference: `ARCHITECTURE.md` section 5, `DATA_MODEL.md` 3.3 and 3.4.
   - **Done when:** running it against a real public URL saves a correct check, and against an unreachable URL records a down check with the right error.
   - **Commit:** `feat(checker): single check runner`
 
-- [ ] **4.3 Scheduler**
+- [X] **4.3 Scheduler**
   - `checker/scheduler.js` uses node-cron to tick every 30 seconds, finds due monitors, runs checks with at most 10 in parallel using `Promise.allSettled`, and skips a tick if the previous one is still running.
   - Started from `server.js` only when `CHECKER_ENABLED` is `true`.
   - **Done when:** with the server running, a 1 minute monitor gets a new check every minute and the logs show each tick.
   - **Commit:** `feat(checker): scheduler with overlap protection`
 
-- [ ] **4.4 Checker tests**
+- [X] **4.4 Checker tests**
   - A small local test server that can respond normally, respond slowly or return 500.
   - Tests for an up check, a 500 response, a timeout, incident opening after two failures, incident closing on recovery with the correct duration, and one failed check not opening an incident.
   - **Done when:** all tests pass.
