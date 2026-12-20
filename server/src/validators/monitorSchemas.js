@@ -86,4 +86,40 @@ const updateMonitorSchema = z
     when: (payload) => payload.issues.length === 0,
   });
 
-module.exports = { createMonitorSchema, updateMonitorSchema };
+// Query values always arrive as strings, so `limit` is coerced to a number
+// first. "abc" becomes NaN and fails like any other bad value. The default
+// only applies when `limit` is not sent at all.
+function limitSchema(max, defaultValue) {
+  const message = `Limit must be a whole number from 1 to ${max}`;
+  return z.coerce
+    .number({ error: message })
+    .int(message)
+    .min(1, message)
+    .max(max, message)
+    .default(defaultValue);
+}
+
+// A full ISO date-time with Z or an offset (for example
+// 2026-12-19T10:00:00.000Z or 2026-12-19T15:30:00+05:30), so the moment is
+// never ambiguous. The service gets a Date.
+const since = z.iso
+  .datetime({ offset: true, error: 'Since must be an ISO date and time, for example 2026-12-19T10:00:00Z' })
+  .transform((value) => new Date(value));
+
+// GET /monitors/:id/checks (API.md 3.4). 1440 is a day of 1 minute checks.
+const listChecksQuerySchema = z.strictObject({
+  limit: limitSchema(1440, 50),
+  since: since.optional(),
+});
+
+// GET /monitors/:id/incidents (API.md 3.5).
+const listIncidentsQuerySchema = z.strictObject({
+  limit: limitSchema(100, 20),
+});
+
+module.exports = {
+  createMonitorSchema,
+  updateMonitorSchema,
+  listChecksQuerySchema,
+  listIncidentsQuerySchema,
+};

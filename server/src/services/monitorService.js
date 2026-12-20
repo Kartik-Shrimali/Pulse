@@ -4,7 +4,9 @@ const { Check } = require('../models/Check');
 const { Incident } = require('../models/Incident');
 const { ApiError } = require('../utils/ApiError');
 const { assertSafeUrl } = require('../utils/urlSafety');
-const { resolveOpenIncident } = require('./incidentService');
+const { resolveOpenIncident, findOpenIncident, listIncidents } = require('./incidentService');
+const { getStats24h, getStats7d } = require('./statsService');
+const { listChecks } = require('./checkService');
 
 // Business rules for monitors (DATA_MODEL.md 3.2, API.md 3.3). Every query
 // includes the owner's id, so one user can never read or change another
@@ -43,6 +45,42 @@ function listMonitors(userId) {
   return Monitor.find({ userId }).sort({ createdAt: -1 });
 }
 
+// One small aggregation per monitor, run in parallel. A user has at most 10
+// monitors and each uses the { monitorId, checkedAt } index, so this stays
+// cheap. Returns plain objects because stats24h is not a Monitor field.
+async function listMonitorsWithStats(userId) {
+  const monitors = await listMonitors(userId);
+  const now = new Date();
+  const stats = await Promise.all(monitors.map((monitor) => getStats24h(monitor._id, now)));
+  return monitors.map((monitor, i) => ({ ...monitor.toJSON(), stats24h: stats[i] }));
+}
+
+// Ownership first, so another user's monitor is a 404 before any stats are
+// calculated. One `now` for both windows keeps them consistent.
+async function getMonitorDetail(userId, monitorId) {
+  const monitor = await findOwnedMonitor(userId, monitorId);
+  const now = new Date();
+  const [last24h, last7d, openIncident] = await Promise.all([
+    getStats24h(monitor._id, now),
+    getStats7d(monitor._id, now),
+    findOpenIncident(monitor._id),
+  ]);
+  return { monitor, stats: { last24h, last7d }, openIncident };
+}
+
+// The ownership check lives here rather than in checkService and
+// incidentService, because incidentService is already required by this file;
+// requiring this file back from there would be a circular import.
+async function listMonitorChecks(userId, monitorId, query) {
+  const monitor = await findOwnedMonitor(userId, monitorId);
+  return listChecks(monitor._id, query);
+}
+
+async function listMonitorIncidents(userId, monitorId, query) {
+  const monitor = await findOwnedMonitor(userId, monitorId);
+  return listIncidents(monitor._id, query);
+}
+
 async function createMonitor(userId, fields) {
   // Checked before the URL so a user at the limit gets the real reason, and
   // no DNS lookup is wasted. Two creates at the very same moment could both
@@ -59,10 +97,6 @@ async function createMonitor(userId, fields) {
   await ensureUrlIsSafe(fields.url);
   // status "pending" and nextCheckAt "now" come from the model defaults.
   return Monitor.create({ ...fields, userId });
-}
-
-function getMonitor(userId, monitorId) {
-  return findOwnedMonitor(userId, monitorId);
 }
 
 // Only fields whose value really changes count as "new", so resending the
@@ -138,8 +172,11 @@ async function deleteMonitor(userId, monitorId) {
 module.exports = {
   MONITOR_LIMIT,
   listMonitors,
+  listMonitorsWithStats,
   createMonitor,
-  getMonitor,
+  getMonitorDetail,
+  listMonitorChecks,
+  listMonitorIncidents,
   updateMonitor,
   pauseMonitor,
   resumeMonitor,

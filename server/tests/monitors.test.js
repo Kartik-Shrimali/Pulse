@@ -8,8 +8,8 @@ const { Check } = require('../src/models/Check');
 const { Incident } = require('../src/models/Incident');
 
 // The monitor endpoints behave as API.md 3.3 describes: CRUD (task 3.3) and
-// pause and resume (task 3.4), tested together in task 3.5. Stats are still
-// null here; they come in task 5.1.
+// pause and resume (task 3.4), tested together in task 3.5, plus the stats and
+// open incident on the list and detail responses (task 5.1).
 //
 // Tests must never use the internet, so dns.promises.lookup (used by
 // utils/urlSafety.js) is replaced with this fake for the whole file.
@@ -71,6 +71,30 @@ function expectValidationError(res, fields) {
 function expectNotFound(res) {
   expect(res.status).toBe(404);
   expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Monitor not found' } });
+}
+
+const EMPTY_STATS = { uptimePercent: null, avgResponseTimeMs: null, totalChecks: 0 };
+
+function upCheck(monitorId, minutesAgo, responseTimeMs) {
+  return {
+    monitorId,
+    result: 'up',
+    statusCode: 200,
+    responseTimeMs,
+    error: null,
+    checkedAt: new Date(Date.now() - minutesAgo * MINUTE_MS),
+  };
+}
+
+function downCheck(monitorId, minutesAgo) {
+  return {
+    monitorId,
+    result: 'down',
+    statusCode: null,
+    responseTimeMs: null,
+    error: 'TIMEOUT',
+    checkedAt: new Date(Date.now() - minutesAgo * MINUTE_MS),
+  };
 }
 
 function expectCloseTo(date, expectedMs, toleranceMs = 5000) {
@@ -270,7 +294,7 @@ describe('GET /monitors', () => {
     expect(res.body).toEqual({ monitors: [] });
   });
 
-  test("lists only the user's own monitors, newest first, with stats24h null", async () => {
+  test("lists only the user's own monitors, newest first, with empty stats24h", async () => {
     const first = await createMonitor({ ...validMonitor, name: 'First' });
     const second = await createMonitor({ ...validMonitor, name: 'Second' });
     await createMonitor({ ...validMonitor, name: 'Belongs to B' }, tokenB);
@@ -280,18 +304,98 @@ describe('GET /monitors', () => {
     const res = await api('get', '');
     expect(res.status).toBe(200);
     expect(res.body.monitors.map((monitor) => monitor.name)).toEqual(['Second', 'First']);
-    expect(res.body.monitors[0]).toMatchObject({ id: second.id, stats24h: null });
+    expect(res.body.monitors[0]).toMatchObject({ id: second.id, stats24h: EMPTY_STATS });
     expect(res.body.monitors[0]).not.toHaveProperty('userId');
+  });
+
+  test('stats24h is calculated from each monitor\'s own checks in the last 24 hours', async () => {
+    const withChecks = await createMonitor({ ...validMonitor, name: 'With checks' });
+    const without = await createMonitor({ ...validMonitor, name: 'Without checks' });
+    await Check.insertMany([
+      upCheck(withChecks.id, 10, 100),
+      upCheck(withChecks.id, 20, 200),
+      downCheck(withChecks.id, 30),
+      upCheck(withChecks.id, 25 * 60, 999), // older than 24 hours
+    ]);
+
+    const res = await api('get', '');
+    const byName = Object.fromEntries(res.body.monitors.map((m) => [m.name, m]));
+    expect(byName['With checks'].stats24h).toEqual({
+      uptimePercent: 66.67,
+      avgResponseTimeMs: 150,
+      totalChecks: 3,
+    });
+    expect(byName['Without checks'].stats24h).toEqual(EMPTY_STATS);
+    expect(byName['Without checks'].id).toBe(without.id);
   });
 });
 
 describe('GET /monitors/:id', () => {
-  test('returns the monitor with stats and openIncident null', async () => {
+  test('a new monitor has empty stats and no open incident', async () => {
     const created = await createMonitor();
     const res = await api('get', `/${created.id}`);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ monitor: created, stats: null, openIncident: null });
+    expect(res.body).toEqual({
+      monitor: created,
+      stats: { last24h: EMPTY_STATS, last7d: EMPTY_STATS },
+      openIncident: null,
+    });
+  });
+
+  test('stats.last24h and stats.last7d use their own windows', async () => {
+    const { id } = await createMonitor();
+    await Check.insertMany([
+      upCheck(id, 10, 100),
+      downCheck(id, 3 * 24 * 60), // 3 days ago: only in the 7 day window
+      upCheck(id, 8 * 24 * 60, 100), // 8 days ago: in neither
+    ]);
+
+    const res = await api('get', `/${id}`);
+    expect(res.body.stats).toEqual({
+      last24h: { uptimePercent: 100, avgResponseTimeMs: 100, totalChecks: 1 },
+      last7d: { uptimePercent: 50, avgResponseTimeMs: 100, totalChecks: 2 },
+    });
+  });
+
+  test('openIncident is the open Incident object, and null once it is resolved', async () => {
+    const { id } = await createMonitor();
+    const startedAt = new Date(Date.now() - 10 * MINUTE_MS);
+    await Incident.create({
+      monitorId: id,
+      status: 'resolved',
+      startedAt: new Date(Date.now() - 60 * MINUTE_MS),
+      resolvedAt: new Date(Date.now() - 50 * MINUTE_MS),
+      durationSeconds: 600,
+      cause: 'TIMEOUT',
+      resolution: 'recovered',
+    });
+    const open = await Incident.create({ monitorId: id, status: 'open', startedAt, cause: 'DNS_FAILURE' });
+
+    const res = await api('get', `/${id}`);
+    expect(res.body.openIncident).toEqual({
+      id: open.id,
+      monitorId: id,
+      status: 'open',
+      startedAt: startedAt.toISOString(),
+      resolvedAt: null,
+      durationSeconds: null,
+      cause: 'DNS_FAILURE',
+      resolution: null,
+      createdAt: open.createdAt.toISOString(),
+      updatedAt: open.updatedAt.toISOString(),
+    });
+
+    await api('post', `/${id}/pause`);
+    expect((await api('get', `/${id}`)).body.openIncident).toBeNull();
+  });
+
+  test("another user's open incident is never shown on this monitor", async () => {
+    const mine = await createMonitor();
+    const monitorOfB = await createMonitor(validMonitor, tokenB);
+    await Incident.create({ monitorId: monitorOfB.id, status: 'open', startedAt: new Date(), cause: 'TIMEOUT' });
+
+    expect((await api('get', `/${mine.id}`)).body.openIncident).toBeNull();
   });
 
   test("another user's monitor is 404, not 403", async () => {

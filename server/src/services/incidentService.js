@@ -33,4 +33,15 @@ async function openIncident(monitorId, startedAt, cause) {
   }
 }
 
-module.exports = { resolveOpenIncident, openIncident };
+// At most one can be open, thanks to the partial unique index.
+function findOpenIncident(monitorId) {
+  return Incident.findOne({ monitorId, status: 'open' });
+}
+
+// Newest first, on the { monitorId, startedAt } index (API.md 3.5). Ownership
+// is checked by the caller (monitorService) before this runs.
+function listIncidents(monitorId, { limit }) {
+  return Incident.find({ monitorId }).sort({ startedAt: -1 }).limit(limit);
+}
+
+module.exports = { resolveOpenIncident, openIncident, findOpenIncident, listIncidents };
