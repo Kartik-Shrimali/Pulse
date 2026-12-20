@@ -42,4 +42,16 @@ const remove = asyncHandler(async (req, res) => {
   res.status(204).end();
 });
 
-module.exports = { list, create, getOne, update, pause, resume, remove };
+// req.query has already passed its Zod schema: limit is a number with its
+// default filled in, and since (if sent) is a Date.
+const checks = asyncHandler(async (req, res) => {
+  const found = await monitorService.listMonitorChecks(req.user.id, req.params.id, req.query);
+  res.json({ checks: found });
+});
+
+const incidents = asyncHandler(async (req, res) => {
+  const found = await monitorService.listMonitorIncidents(req.user.id, req.params.id, req.query);
+  res.json({ incidents: found });
+});
+
+module.exports = { list, create, getOne, update, pause, resume, remove, checks, incidents };
