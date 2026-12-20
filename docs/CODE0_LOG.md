@@ -11,6 +11,7 @@ A record of real Code0 sessions during the development of Pulse. The "AI develop
 | 1 | 2026-12-19 | 0.2 | Chat, Planned mode, Tasks | Found 4 logic gaps and ~10 mismatches in the docs, fixed on a branch and merged |
 | 2 | 2026-12-19 | 1.4 | Planned mode, Tasks | Traced a Jest and MongoDB driver connection bug to its root cause, fixed with one line in the test setup |
 | 3 | 2026-12-19 | 2.4 | Security Reviewer, Test Writer | Review found 2 medium issues, I fixed one plus a 500 bug, 16 tests added (43 total) |
+| 4 | 2026-12-20 | 3.5 | Functions | Confirmed the monitor routes follow the planned route → auth → validate → controller layering |
 
 ## Entries
 
@@ -82,3 +83,20 @@ Newest entry first. Use this format:
 **What I verified myself:** I ran the test suite (43 passing) and confirmed the JWT secret finding in env.js. I decided which findings to act on.
 
 **Outcome:** I fixed the weak secret check and the large-body error, because both were small and real. I left rate limiting as a documented limitation, because it needs a new dependency and new error code, and time was limited.
+
+### 4. Tracing the monitor request flow with Functions (Task 3.5, 2026-12-20)
+
+**Code0 feature:** Functions (feature map of how files connect)
+
+**Situation:** After building the monitor endpoints, I wanted to confirm the real code follows the request flow I planned in ARCHITECTURE.md 4.1 (route → auth → validate → controller → service → model), not just assume it.
+
+**What I asked:** I opened Functions, picked the API Route Definitions feature, and highlighted monitorRoutes.js.
+
+**What Code0 did or said:** It drew the import connections read from the source. monitorRoutes.js leads to auth.js (token check), validate.js with monitorSchemas.js (body check) and monitorController.js. Code0 grouped the services and models into a separate "Monitoring Business Logic" feature.
+
+**What I verified myself:** I compared the map with ARCHITECTURE.md 4.1 and checked monitorRoutes.js myself: router.use(auth) runs first, validate(...) runs on POST and PATCH, then the controller, which calls monitorService.
+
+**Outcome:** The code matches the planned layering, with no shortcuts like a route calling the database directly. Nothing needed changing.
+
+**Screenshot:** 
+![Function tracing](code0-screenshots/4-functions-trace.png)
