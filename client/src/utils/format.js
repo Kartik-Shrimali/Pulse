@@ -83,3 +83,18 @@ export function formatDateTime(date, now = Date.now()) {
 export function orNone(value) {
   return isMissing(value) || value === '' ? NONE : String(value);
 }
+
+// "Dec 18, 11:02 PM to 11:08 PM": the end only repeats the date when the
+// incident ran past midnight.
+export function formatTimeRange(start, end, now = Date.now()) {
+  const from = formatDateTime(start, now);
+  if (isMissing(end)) return from;
+  const sameDay = new Date(start).toDateString() === new Date(end).toDateString();
+  return `${from} to ${sameDay ? formatClockTime(end) : formatDateTime(end, now)}`;
+}
+
+// 1440 -> "1,440"
+export function formatCount(value) {
+  if (isMissing(value)) return NO_DATA;
+  return Number(value).toLocaleString('en-US');
+}

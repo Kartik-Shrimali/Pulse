@@ -8,6 +8,28 @@
     line-height: 1.5;
   }
 
+  /* Browser autofill paints its own light background over inputs, which
+     breaks the dark theme. That background can't be changed directly, so an
+     inset shadow in the input colour covers it, and the text colour is
+     forced back to the theme's. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: theme(colors.text);
+    caret-color: theme(colors.text);
+    box-shadow: 0 0 0 1000px theme(colors.bg) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  /* Firefox's standard name. A separate rule, because a browser that doesn't
+     know one selector in a list drops the whole list. Firefox also tints
+     autofilled fields with a filter. */
+  input:autofill {
+    -webkit-text-fill-color: theme(colors.text);
+    box-shadow: 0 0 0 1000px theme(colors.bg) inset;
+    filter: none;
+  }
+
   /* Outlines are never removed without a replacement (UI.md section 6). */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-solid outline-accent;

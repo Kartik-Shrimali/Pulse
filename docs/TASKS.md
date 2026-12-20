@@ -226,12 +226,12 @@ Reference: `ARCHITECTURE.md` section 6.
   - **Done when:** the dashboard shows real monitors and updates by itself when a status changes.
   - **Commit:** `feat(client): dashboard with polling`
 
-- [ ] **7.4 Add and edit monitor form**
+- [X] **7.4 Add and edit monitor form**
   - One form component used for both `/monitors/new` and `/monitors/:id/edit`, with the same rules as `API.md` and field level error messages from the API.
   - **Done when:** creating and editing work, and validation errors, unsafe URLs and the monitor limit show clear messages.
   - **Commit:** `feat(client): add and edit monitor form`
 
-- [ ] **7.5 Monitor detail page**
+- [X] **7.5 Monitor detail page**
   - Header with name, URL, status and controls (edit, pause or resume, delete with confirmation).
   - Uptime for 24 hours and 7 days, the Recharts response time chart for the last 24 hours, the recent checks table and the incident list with ongoing incidents marked.
   - **Done when:** every part shows real data, and pause, resume and delete work.

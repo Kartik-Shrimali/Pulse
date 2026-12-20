@@ -6,6 +6,8 @@ const TONES = {
   // #F3A7A0 is the one label colour UI.md 3.5 gives outside the token list.
   down: { tile: 'border-danger-border bg-danger-surface', label: 'text-[#F3A7A0]', value: 'text-danger' },
   paused: { tile: 'border-border bg-surface', label: 'text-text-muted', value: 'text-text-muted' },
+  // "No data yet" is shown in text-muted (UI.md 3.11).
+  muted: { tile: 'border-border bg-surface', label: 'text-text-muted', value: 'text-text-muted' },
 };
 
 export default function StatTile({ label, value, tone = 'default', mono = false, size = 'lg' }) {
