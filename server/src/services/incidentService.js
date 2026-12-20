@@ -1,8 +1,8 @@
 const { Incident } = require('../models/Incident');
 
 // Closes the monitor's open incident, if there is one. Used when the URL
-// changes (url_changed), and later by pause (paused, task 3.4) and the checker
-// (recovered, task 4.2). Returns the resolved incident or null.
+// changes (url_changed), when the monitor is paused (paused), and later by the
+// checker (recovered, task 4.2). Returns the resolved incident or null.
 async function resolveOpenIncident(monitorId, resolution, resolvedAt = new Date()) {
   const incident = await Incident.findOne({ monitorId, status: 'open' });
   if (!incident) return null;

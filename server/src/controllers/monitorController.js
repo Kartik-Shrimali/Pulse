@@ -28,9 +28,21 @@ const update = asyncHandler(async (req, res) => {
   res.json({ monitor });
 });
 
+// Pause and resume take no body (API.md 3.3 lists no validation error for
+// them), so anything sent is ignored.
+const pause = asyncHandler(async (req, res) => {
+  const monitor = await monitorService.pauseMonitor(req.user.id, req.params.id);
+  res.json({ monitor });
+});
+
+const resume = asyncHandler(async (req, res) => {
+  const monitor = await monitorService.resumeMonitor(req.user.id, req.params.id);
+  res.json({ monitor });
+});
+
 const remove = asyncHandler(async (req, res) => {
   await monitorService.deleteMonitor(req.user.id, req.params.id);
   res.status(204).end();
 });
 
-module.exports = { list, create, getOne, update, remove };
+module.exports = { list, create, getOne, update, pause, resume, remove };

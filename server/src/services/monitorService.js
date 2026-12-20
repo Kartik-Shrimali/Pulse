@@ -95,6 +95,34 @@ async function updateMonitor(userId, monitorId, changes) {
   return monitor;
 }
 
+// Calling pause on a paused monitor changes nothing (API.md 3.3), so a double
+// click or a retried request is harmless.
+async function pauseMonitor(userId, monitorId) {
+  const monitor = await findOwnedMonitor(userId, monitorId);
+  if (monitor.isPaused) return monitor;
+
+  const now = new Date();
+  monitor.isPaused = true;
+  await monitor.save();
+  // Closed at the pause time so the incident's duration never includes time
+  // when nobody was checking the monitor (DATA_MODEL.md 3.4).
+  await resolveOpenIncident(monitor._id, 'paused', now);
+  return monitor;
+}
+
+// Old results say nothing about the service now, so the monitor starts again
+// as pending and is checked straight away (DATA_MODEL.md 3.2).
+async function resumeMonitor(userId, monitorId) {
+  const monitor = await findOwnedMonitor(userId, monitorId);
+  if (!monitor.isPaused) return monitor;
+
+  monitor.isPaused = false;
+  monitor.status = 'pending';
+  monitor.consecutiveFailures = 0;
+  monitor.nextCheckAt = new Date();
+  return monitor.save();
+}
+
 // Monitor first, then its data: if the server stopped in between, only
 // orphaned checks (removed by the TTL index) and incidents would remain, never
 // a monitor with missing history (DATA_MODEL.md 7).
@@ -113,5 +141,7 @@ module.exports = {
   createMonitor,
   getMonitor,
   updateMonitor,
+  pauseMonitor,
+  resumeMonitor,
   deleteMonitor,
 };

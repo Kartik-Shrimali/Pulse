@@ -7,8 +7,9 @@ const { Monitor } = require('../src/models/Monitor');
 const { Check } = require('../src/models/Check');
 const { Incident } = require('../src/models/Incident');
 
-// The five monitor CRUD endpoints behave as API.md 3.3 describes (task 3.3).
-// Stats are still null here; they come in task 5.1. Task 3.5 extends this file.
+// The monitor endpoints behave as API.md 3.3 describes: CRUD (task 3.3) and
+// pause and resume (task 3.4), tested together in task 3.5. Stats are still
+// null here; they come in task 5.1.
 //
 // Tests must never use the internet, so dns.promises.lookup (used by
 // utils/urlSafety.js) is replaced with this fake for the whole file.
@@ -103,6 +104,8 @@ describe('auth on every monitor route', () => {
     ['get', '/6762a1f0c3b9a1e4d5f60001'],
     ['patch', '/6762a1f0c3b9a1e4d5f60001'],
     ['delete', '/6762a1f0c3b9a1e4d5f60001'],
+    ['post', '/6762a1f0c3b9a1e4d5f60001/pause'],
+    ['post', '/6762a1f0c3b9a1e4d5f60001/resume'],
   ])('%s /monitors%s without a token is 401', async (method, path) => {
     const res = await request(app)[method](`/api/monitors${path}`).send(validMonitor);
     expect(res.status).toBe(401);
@@ -472,6 +475,199 @@ describe('PATCH /monitors/:id', () => {
 
   test('an invalid id is 404', async () => {
     expectNotFound(await api('patch', '/not-an-id').send({ name: 'x' }));
+  });
+});
+
+// A monitor that has been failing: down, 3 failures, due in 3 minutes.
+async function failingMonitor(token = tokenA) {
+  const monitor = await createMonitor(validMonitor, token);
+  const nextCheckAt = new Date(Date.now() + 3 * MINUTE_MS);
+  await Monitor.updateOne({ _id: monitor.id }, { status: 'down', consecutiveFailures: 3, nextCheckAt });
+  return { id: monitor.id, nextCheckAt };
+}
+
+function openIncidentFor(monitorId, minutesAgo = 10) {
+  return Incident.create({
+    monitorId,
+    status: 'open',
+    startedAt: new Date(Date.now() - minutesAgo * MINUTE_MS),
+    cause: 'TIMEOUT',
+  });
+}
+
+describe('POST /monitors/:id/pause', () => {
+  test('pauses the monitor and leaves status, failures and nextCheckAt alone', async () => {
+    const { id, nextCheckAt } = await failingMonitor();
+    const res = await api('post', `/${id}/pause`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.monitor).toMatchObject({
+      id,
+      isPaused: true,
+      status: 'down',
+      consecutiveFailures: 3,
+      nextCheckAt: nextCheckAt.toISOString(),
+    });
+    expect(res.body.monitor).not.toHaveProperty('userId');
+    expect((await Monitor.findById(id)).isPaused).toBe(true);
+  });
+
+  test('resolves the open incident as paused, at the pause time', async () => {
+    const { id } = await failingMonitor();
+    await openIncidentFor(id, 10);
+
+    expect((await api('post', `/${id}/pause`)).status).toBe(200);
+
+    const incident = await Incident.findOne({ monitorId: id });
+    expect(incident).toMatchObject({ status: 'resolved', resolution: 'paused' });
+    expectCloseTo(incident.resolvedAt, Date.now());
+    // Opened 10 minutes ago, so about 600 whole seconds.
+    expect(Number.isInteger(incident.durationSeconds)).toBe(true);
+    expect(Math.abs(incident.durationSeconds - 600)).toBeLessThan(5);
+  });
+
+  test('leaves already resolved incidents untouched', async () => {
+    const { id } = await failingMonitor();
+    const resolvedAt = new Date(Date.now() - 30 * MINUTE_MS);
+    const old = await Incident.create({
+      monitorId: id,
+      status: 'resolved',
+      startedAt: new Date(Date.now() - 60 * MINUTE_MS),
+      resolvedAt,
+      durationSeconds: 1800,
+      cause: 'TIMEOUT',
+      resolution: 'recovered',
+    });
+
+    expect((await api('post', `/${id}/pause`)).status).toBe(200);
+
+    const stored = await Incident.findById(old._id);
+    expect(stored).toMatchObject({ resolution: 'recovered', durationSeconds: 1800 });
+    expect(stored.resolvedAt.toISOString()).toBe(resolvedAt.toISOString());
+  });
+
+  test('works when there is no open incident', async () => {
+    const { id } = await failingMonitor();
+    expect((await api('post', `/${id}/pause`)).status).toBe(200);
+    expect(await Incident.countDocuments()).toBe(0);
+  });
+
+  test('pausing twice is safe: 200 both times and the second call changes nothing', async () => {
+    const { id } = await failingMonitor();
+    await openIncidentFor(id);
+
+    const first = await api('post', `/${id}/pause`);
+    const incidentAfterFirst = (await Incident.findOne({ monitorId: id })).toJSON();
+    const second = await api('post', `/${id}/pause`);
+
+    expect(second.status).toBe(200);
+    expect(second.body).toEqual(first.body);
+    expect((await Incident.findOne({ monitorId: id })).toJSON()).toEqual(incidentAfterFirst);
+  });
+
+  test('a body is ignored', async () => {
+    const { id } = await failingMonitor();
+    const res = await api('post', `/${id}/pause`).send({ isPaused: false, status: 'up' });
+    expect(res.status).toBe(200);
+    expect(res.body.monitor).toMatchObject({ isPaused: true, status: 'down' });
+  });
+
+  test("another user's monitor is 404, stays running and keeps its open incident", async () => {
+    const { id } = await failingMonitor(tokenB);
+    await openIncidentFor(id);
+
+    expectNotFound(await api('post', `/${id}/pause`));
+    expect((await Monitor.findById(id)).isPaused).toBe(false);
+    expect(await Incident.countDocuments({ monitorId: id, status: 'open' })).toBe(1);
+  });
+
+  test.each(['6762a1f0c3b9a1e4d5f60001', 'not-an-id'])('%s is 404', async (id) => {
+    expectNotFound(await api('post', `/${id}/pause`));
+  });
+});
+
+describe('POST /monitors/:id/resume', () => {
+  async function pausedMonitor(token = tokenA) {
+    const monitor = await failingMonitor(token);
+    await Monitor.updateOne({ _id: monitor.id }, { isPaused: true });
+    return monitor;
+  }
+
+  test('resumes the monitor as pending, with 0 failures, due now', async () => {
+    const { id } = await pausedMonitor();
+    const res = await api('post', `/${id}/resume`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.monitor).toMatchObject({
+      id,
+      isPaused: false,
+      status: 'pending',
+      consecutiveFailures: 0,
+    });
+    expectCloseTo(res.body.monitor.nextCheckAt, Date.now());
+    expect(res.body.monitor).not.toHaveProperty('userId');
+  });
+
+  test('resuming a monitor that is not paused is 200 and changes nothing', async () => {
+    const { id, nextCheckAt } = await failingMonitor();
+    const before = (await api('get', `/${id}`)).body.monitor;
+
+    const res = await api('post', `/${id}/resume`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.monitor).toEqual(before);
+    expect(res.body.monitor).toMatchObject({
+      status: 'down',
+      consecutiveFailures: 3,
+      nextCheckAt: nextCheckAt.toISOString(),
+    });
+  });
+
+  test('resuming twice is safe: the second call changes nothing', async () => {
+    const { id } = await pausedMonitor();
+    const first = await api('post', `/${id}/resume`);
+    const second = await api('post', `/${id}/resume`);
+
+    expect(second.status).toBe(200);
+    expect(second.body).toEqual(first.body);
+  });
+
+  test('a body is ignored', async () => {
+    const { id } = await pausedMonitor();
+    const res = await api('post', `/${id}/resume`).send({ status: 'up', consecutiveFailures: 7 });
+    expect(res.status).toBe(200);
+    expect(res.body.monitor).toMatchObject({ isPaused: false, status: 'pending', consecutiveFailures: 0 });
+  });
+
+  test("another user's monitor is 404 and stays paused", async () => {
+    const { id } = await pausedMonitor(tokenB);
+    expectNotFound(await api('post', `/${id}/resume`));
+    expect(await Monitor.findById(id)).toMatchObject({ isPaused: true, status: 'down' });
+  });
+
+  test.each(['6762a1f0c3b9a1e4d5f60001', 'not-an-id'])('%s is 404', async (id) => {
+    expectNotFound(await api('post', `/${id}/resume`));
+  });
+});
+
+describe('pause then resume', () => {
+  test('closes the incident on pause, then restarts cleanly on resume', async () => {
+    const { id } = await failingMonitor();
+    await openIncidentFor(id);
+
+    const paused = await api('post', `/${id}/pause`);
+    expect(paused.body.monitor.isPaused).toBe(true);
+
+    const resumed = await api('post', `/${id}/resume`);
+    expect(resumed.body.monitor).toMatchObject({ isPaused: false, status: 'pending', consecutiveFailures: 0 });
+    expectCloseTo(resumed.body.monitor.nextCheckAt, Date.now());
+
+    // Resume does not reopen anything; the paused incident stays closed.
+    expect(await Incident.countDocuments({ monitorId: id, status: 'open' })).toBe(0);
+    expect(await Incident.countDocuments({ monitorId: id, resolution: 'paused' })).toBe(1);
+
+    const detail = await api('get', `/${id}`);
+    expect(detail.body.monitor).toEqual(resumed.body.monitor);
   });
 });
 
