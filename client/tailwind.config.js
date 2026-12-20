@@ -1,0 +1,41 @@
+// Design tokens from docs/UI.md section 2.1. Use only these colours in the app.
+export default {
+  content: ['./index.html', './src/**/*.{js,jsx}'],
+  theme: {
+    extend: {
+      colors: {
+        bg: '#0B0D10',
+        'bg-header': '#0E1014',
+        surface: '#12151A',
+        border: '#22262E',
+        'border-strong': '#2A2F38',
+        divider: '#1C2027',
+        text: '#E6E8EB',
+        'text-secondary': '#C9CED6',
+        'text-muted': '#9BA3AF',
+        'text-faint': '#7D8590',
+        accent: '#4ADE9B',
+        'accent-hover': '#7EE2B8',
+        'accent-on': '#06281A',
+        'accent-tint': 'rgba(74,222,155,0.12)',
+        'logo-bg': '#13261F',
+        danger: '#FF7B72',
+        'danger-text': '#FF9B93',
+        'danger-text-strong': '#FFB3AC',
+        'danger-text-soft': '#D7A9A4',
+        'danger-surface': '#1A1214',
+        'danger-row': '#171013',
+        'danger-border': '#4A2227',
+        'danger-tint': 'rgba(248,81,73,0.16)',
+        warning: '#E3B341',
+        'warning-tint': 'rgba(227,179,65,0.14)',
+        paused: '#B4BBC5',
+        'paused-tint': 'rgba(155,163,175,0.14)',
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+      },
+    },
+  },
+};

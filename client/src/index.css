@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-text;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Outlines are never removed without a replacement (UI.md section 6). */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-solid outline-accent;
+  }
+}
