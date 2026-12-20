@@ -136,14 +136,14 @@ Reference: `DATA_MODEL.md` 3.2, `API.md` 3.3, `ARCHITECTURE.md` 4.4.
 
 Reference: `ARCHITECTURE.md` section 5, `DATA_MODEL.md` 3.3 and 3.4.
 
-- [ ] **4.1 Incident logic as a pure function**
+- [X] **4.1 Incident logic as a pure function**
   - `checker/incidentLogic.js` takes the monitor's current state and a new check result and returns what should happen, following the rules in `ARCHITECTURE.md` 5.3. No database or network code.
   - Unit tests covering every case of those rules, including a failed check with 2 or more failures in a row and no open incident.
   - **Done when:** all unit tests pass.
   - **Code0:** plan this task in Code0's Planned mode first. Compare the plan with the rules in the architecture doc before approving it.
   - **Commit:** `feat(checker): pure incident decision logic`
 
-- [ ] **4.2 Single check runner**
+- [X] **4.2 Single check runner**
   - `checker/runCheck.js` performs one check exactly as in `ARCHITECTURE.md` 5.2: URL safety, timing, fetch with AbortController timeout, `redirect: "manual"`, up or down decision, error codes from `DATA_MODEL.md` 3.3.
   - It saves the Check, updates the Monitor, and applies the incident decision (creating or resolving incidents with the correct `startedAt`).
   - The URL safety check can be switched off with an option, for tests only. It is also skipped when `ALLOW_PRIVATE_URLS` is `true` (local manual testing only).
