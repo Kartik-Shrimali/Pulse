@@ -134,9 +134,11 @@ Controllers stay thin. Services hold the logic, so the same logic can be tested 
 Because the checker sends requests to URLs that users type in, a user could try to make the server call internal addresses (this attack is called SSRF). `utils/urlSafety.js` protects against this.
 
 - Only `http` and `https` URLs are accepted.
+- URLs with a username or password (`https://user:pass@site.com`) are rejected. `fetch` refuses them anyway, and a password stored in a monitor URL would be kept in the database and shown on the dashboard.
 - The hostname is resolved to an IP address with Node's `dns.lookup`.
 - The request is rejected if the IP is localhost, a private network range (10.x, 172.16 to 172.31, 192.168.x), link-local (169.254.x, which includes cloud metadata addresses) or any other reserved range.
-- The check runs when a monitor is created or updated, and again before every check, because a domain's IP address can change later.
+- The check runs when a monitor is created or updated, and again before every check, so a domain whose IP address later changes to a private one is caught on its next check.
+- **Known limitation: DNS rebinding is not handled.** The safety check and `fetch` each do their own DNS lookup. A domain whose DNS answers change very quickly can return a public address to the safety check and a private one to `fetch` a moment later, and the request then goes to the private address. The fix is to make the request with `http.request` / `https.request` and pass a `lookup` option that returns the address the safety check already approved, so the checker connects only to that address.
 - Redirects are not followed (`redirect: "manual"`). A 3xx response counts as up under the default expected status range of 200 to 399. Not following redirects also stops a safe URL from redirecting the checker to an internal address.
 - For local manual testing against a server on your own machine, the `ALLOW_PRIVATE_URLS` environment variable can be set to `true` to skip these checks. It is `false` by default, and the server refuses to start if it is `true` while `NODE_ENV` is `production`, so it can never be switched on in the deployed app.
 
@@ -159,16 +161,17 @@ Storing `nextCheckAt` in the database, instead of one in-memory timer per monito
 ### 5.2 A single check
 
 ```
-1. Check that the URL still resolves to a safe address
-2. Start a timer
-3. Send GET with fetch, using AbortController to cancel after the monitor's timeout
-4. Stop the timer
-5. Decide up or down:
+1. Start the timeout (AbortController, cancels after the monitor's timeoutSeconds)
+2. Check that the URL still resolves to a safe address (gives up if the timeout fires)
+3. Start a timer
+4. Send GET with fetch, using the same AbortController
+5. Stop the timer (the response time covers only the request, not step 2)
+6. Decide up or down:
      up   = a response arrived in time and its status is in the expected range
      down = timeout, DNS failure, connection refused, TLS error, or unexpected status
-6. Save a Check document (result, statusCode, responseTimeMs, error, checkedAt)
-7. Update the monitor (status, lastCheckedAt, lastResponseTimeMs, consecutiveFailures, nextCheckAt)
-8. Run the incident logic
+7. Save a Check document (result, statusCode, responseTimeMs, error, checkedAt)
+8. Update the monitor (status, lastCheckedAt, lastResponseTimeMs, consecutiveFailures, nextCheckAt)
+9. Run the incident logic
 ```
 
 Each check is wrapped in try/catch, so an unexpected error is logged and recorded as a failed check with the error `UNKNOWN_ERROR` instead of crashing the checker.
@@ -236,7 +239,7 @@ All settings come from environment variables. Real values live in `.env` files, 
 | `PORT` | Port the API listens on |
 | `MONGODB_URI` | MongoDB Atlas connection string |
 | `JWT_SECRET` | Secret used to sign tokens. The server refuses to start if it is shorter than 32 characters while `NODE_ENV` is `production` |
-| `JWT_EXPIRES_IN` | Token lifetime, default `7d` |
+| `JWT_EXPIRES_IN` | Token lifetime, default `7d`. Must be a number with a unit (for example `7d`, `12h`) of at least 1 second; the server refuses to start otherwise. A bare number is refused because jsonwebtoken would read it as milliseconds |
 | `CLIENT_URL` | Allowed origin for CORS |
 | `CHECKER_ENABLED` | `true` to run the checker, `false` in tests |
 | `NODE_ENV` | `production` on Render, `development` locally |
@@ -286,4 +289,5 @@ All settings come from environment variables. Real values live in `.env` files, 
 - Tokens in localStorage are exposed if the site has a cross-site scripting bug.
 - No email or SMS alerts in the core version.
 - Dashboard updates are up to 30 seconds behind.
+- DNS rebinding is not handled: the URL safety check and the request each do their own DNS lookup, so a fast DNS change between them can send the checker to a private address (see 4.4). Connecting with `http.request` / `https.request` and a `lookup` option that returns the checked address would fix it.
 - No rate limiting on login or sign up, so passwords can be guessed without limit (bcrypt only slows each guess down). A per-IP and per-email limit returning `429` would fix this, but it needs a new error code in `API.md` and either a small hand-written limiter or a new dependency.

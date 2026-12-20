@@ -106,6 +106,8 @@ After a single failure, `status` does not change yet. Only `consecutiveFailures`
 
 "Paused" is shown in the interface when `isPaused` is true, whatever `status` says. It is kept as a separate boolean so the checker query stays simple (`isPaused: false`).
 
+Pausing leaves `status` as it was. So a monitor paused while `down` keeps `status: "down"` with no open incident, because pausing resolves the incident. This is the one case where `down` does not mean an incident is open. Resuming resets `status` to `pending`.
+
 **Indexes**
 - `{ userId: 1, createdAt: -1 }` for listing a user's monitors on the dashboard, newest first.
 - `{ isPaused: 1, nextCheckAt: 1 }` for the checker's main query, which runs every 30 seconds and finds monitors that are due.

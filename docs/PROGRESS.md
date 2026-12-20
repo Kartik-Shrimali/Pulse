@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 5.1 Stats service and 5.2 Checks and incidents endpoints (awaiting Kartik's review; manual "done when" checks not run yet)
-- **Next task:** 5.3 Backend review
-- **Tests:** 12 suites, 313 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 5.3 Backend review, fixes from the PR Reviewer pass (awaiting Kartik's review; `CODE0_LOG.md` entry for the pass still to write)
+- **Next task:** 6.1 Initialise the client, once Kartik ticks 5.3
+- **Tests:** 12 suites, 335 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -40,6 +40,7 @@ Small decisions that are not in the docs but that every later task must follow (
 - Scheduler (task 4.3): `checker/scheduler.js` exports `startScheduler()` (node-cron `*/30 * * * * *`, returns the cron task), `runTick()` and `runWithLimit(items, limit, task)`. Overlap protection is our own `isTickRunning` flag, not node-cron 4's `noOverlap` option. The 10 check limit is a pool of 10 workers (not batches of 10), each result captured with `Promise.allSettled`. `runTick` never throws, logs one line per tick (`[checker] tick: N due, X saved, Y discarded, Z failed`) and returns those counts, or `null` if skipped or the monitor query failed. The scheduler calls `runCheck(monitor)` with URL safety on.
 - Stats (task 5.1): `computeStats({ total, up, avgResponseTimeMs })` is the pure formula; `getStats(monitorId, since)` runs the DATA_MODEL.md 5 pipeline (`monitorId` must be an ObjectId, `aggregate` doesn't cast). A window where every check failed gives `uptimePercent: 0, avgResponseTimeMs: null`. The list runs one aggregation per monitor in parallel; the detail runs 24 h, 7 d and `findOpenIncident` in parallel from one `now`. `getMonitor` was replaced by `getMonitorDetail`.
 - Checks and incidents (task 5.2): `since` must be a full ISO date-time with `Z` or an offset (Zod `z.iso.datetime({ offset: true })`); a plain date is a 400. Limit messages are "Limit must be a whole number from 1 to N". Ownership for these routes is checked in `monitorService` (`listMonitorChecks`, `listMonitorIncidents`), which then calls `checkService.listChecks` / `incidentService.listIncidents`, because `incidentService` requiring `monitorService` would be a circular import. Query validation runs before the ownership check, as with PATCH bodies.
+- Backend review fixes (task 5.3, decided by Kartik): signup passwords are at least 8 characters and at most 72 **bytes** (`Buffer.byteLength`), messages "Password must be at least 8 characters" / "Password must be at most 72 bytes (accented letters and emoji count as more than one)". A URL with a username or password is `400 UNSAFE_URL` "URLs with a username or password are not allowed", checked in `urlSafety.js` next to the protocol check, so it runs on create, update and every check, even with `ALLOW_PRIVATE_URLS=true`. The checker's `AbortController` timeout starts before `assertSafeUrl`, which is raced against it (`untilAborted`), so a slow DNS lookup becomes `TIMEOUT`; `responseTimeMs` still covers only the request. `JWT_EXPIRES_IN` is checked at startup by signing a throwaway token with jsonwebtoken: only digits is refused (jsonwebtoken reads it as ms), and the lifetime must be at least 1 s.
 - Checker tests (task 4.4): `tests/setup/testServer.js` gives `startTestServer()` (127.0.0.1, random port, routes `/ok`, `/error`, `/slow?ms=`, `/redirect`, `/flaky` with `setFlaky(status)`, a `requests` list of paths received) and `getClosedPort()`. Tests that need runner behaviour use it with `{ skipUrlSafety: true }`; scheduler tests replace `runCheck` with `jest.mock` instead.
 
 ## Known issues
@@ -48,8 +49,8 @@ Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 
 - Monitor limit race (left on purpose, task 3.3): the limit is a count followed by an insert, so two `POST /monitors` at the same moment for a user with 9 monitors could both succeed (11 monitors). A transaction or a per-user counter would fix it; not worth it at this scale.
 - Checker race window (task 4.2): a pause can still land in the few ms between the runner's monitor update and its incident write, so an incident could be opened on a just-paused monitor. Very unlikely; a transaction would close it.
-- `nextCheckAt` wording: ARCHITECTURE.md 5.1 says "previous + interval, or now + interval if that's in the past", but in 4.5 a late check moved it from 07:32:51 to 07:34:51 (stepping from the previous time), not to now + 1 minute (07:35:00). Behaviour is fine (no drift); check the code and fix the doc wording in 5.3.
-
+- Checker URL-change and delete race (from the 5.3 PR Reviewer pass): the same window, between the checker's monitor update and its incident write. If a URL change lands there, an incident for the old URL stays open on the new URL, and the new URL's first good check closes it as `recovered` instead of `url_changed`. If a delete lands there, the incident is created after the cascade delete and stays forever as an orphan, because incidents have no TTL. Fix: re-check the monitor (exists, not paused, same url) after opening the incident, and resolve or delete it if not.
+- Known limitation, left on purpose (from the 5.3 PR Reviewer pass): DNS rebinding is not handled. `assertSafeUrl` and `fetch` each do their own DNS lookup, so a domain whose answer changes between the two can send the checker to a private address. Fix: make the request with `http.request` / `https.request` and a `lookup` option that connects only to the address that was checked. Also in `ARCHITECTURE.md` 4.4 and 11.
 
 - Known limitation, left on purpose (from the 2.4 Security Reviewer pass): no rate limiting on `POST /auth/login` or `/auth/signup`, so passwords can be guessed without limit. Adding it needs a new error code (429) in `API.md` and either a hand-written limiter or a new dependency. Also listed in `ARCHITECTURE.md` section 11.
 
