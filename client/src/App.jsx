@@ -1,11 +1,21 @@
-// Placeholder for task 6.1; task 6.2 replaces this with the router.
+import { Navigate, Route, Routes } from 'react-router';
+import { AuthProvider } from './context/AuthContext.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import Login from './pages/Login.jsx';
+import Signup from './pages/Signup.jsx';
+import Dashboard from './pages/Dashboard.jsx';
+
 export default function App() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <div className="rounded-xl border border-border bg-surface px-7 py-7 text-center">
-        <h1 className="text-[28px] font-bold tracking-[-0.02em]">Pulse</h1>
-        <p className="mt-1 text-[13px] text-text-muted">Client is running</p>
-      </div>
-    </main>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<Dashboard />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AuthProvider>
   );
 }
