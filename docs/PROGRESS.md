@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 4.1 Incident logic and 4.2 Single check runner, done together (awaiting Kartik's review; 4.2's manual "done when" not run yet)
-- **Next task:** 4.3 Scheduler
-- **Tests:** 8 suites, 234 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 4.3 Scheduler and 4.4 Checker tests, done together (awaiting Kartik's review; the manual "done when" of 4.2 and 4.3 not run yet)
+- **Next task:** 4.5 End-to-end manual test of the checker
+- **Tests:** 10 suites, 260 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -37,6 +37,8 @@ Small decisions that are not in the docs but that every later task must follow (
 - Pause and resume (task 3.4): neither endpoint has a body schema, and any body sent is ignored, because API.md 3.3 lists only `401` and `404` for them (rejecting a body would add an error the docs don't describe). Pause only sets `isPaused` and resolves an open incident with `paused`; it leaves `status`, `consecutiveFailures` and `nextCheckAt` alone. A repeat call returns early without saving, so it really changes nothing (`updatedAt` included).
 - Incident logic (task 4.1): `decideIncident(state, check)` in `checker/incidentLogic.js` takes `{ status, consecutiveFailures, hasOpenIncident, firstFailureAt }` and `{ result, error, checkedAt }` and returns `{ status, consecutiveFailures, incident }`, where `incident` is `null`, `{ action: 'open', startedAt, cause }` or `{ action: 'resolve', resolution: 'recovered', resolvedAt }`. A failed check while an incident is open sets `status: 'down'` (an open incident means down). Opening without a known first failure falls back to the current check's time.
 - Check runner (task 4.2): `runCheck(monitor, { skipUrlSafety })` returns `{ check, monitor, incident }`, or `null` when the result is thrown away. It re-reads the monitor after the request and discards the result if it was deleted, paused **or its `url` changed** meanwhile (decided by Kartik), then updates it with `findOneAndUpdate({ _id, isPaused: false, url })` so a pause or URL change after the re-read is not overwritten either. `checkedAt` is the time the check started. `lastResponseTimeMs` is only updated on an up check. The first failure of a run is found from the newest `consecutiveFailures` checks (oldest contiguous `down`). `incidentService.openIncident` treats a duplicate open incident (11000) as already open and returns null. Error mapping is in `classifyError` (fetch puts the real code in `err.cause`).
+- Scheduler (task 4.3): `checker/scheduler.js` exports `startScheduler()` (node-cron `*/30 * * * * *`, returns the cron task), `runTick()` and `runWithLimit(items, limit, task)`. Overlap protection is our own `isTickRunning` flag, not node-cron 4's `noOverlap` option. The 10 check limit is a pool of 10 workers (not batches of 10), each result captured with `Promise.allSettled`. `runTick` never throws, logs one line per tick (`[checker] tick: N due, X saved, Y discarded, Z failed`) and returns those counts, or `null` if skipped or the monitor query failed. The scheduler calls `runCheck(monitor)` with URL safety on.
+- Checker tests (task 4.4): `tests/setup/testServer.js` gives `startTestServer()` (127.0.0.1, random port, routes `/ok`, `/error`, `/slow?ms=`, `/redirect`, `/flaky` with `setFlaky(status)`, a `requests` list of paths received) and `getClosedPort()`. Tests that need runner behaviour use it with `{ skipUrlSafety: true }`; scheduler tests replace `runCheck` with `jest.mock` instead.
 
 ## Known issues
 
@@ -45,7 +47,7 @@ Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 - Monitor limit race (left on purpose, task 3.3): the limit is a count followed by an insert, so two `POST /monitors` at the same moment for a user with 9 monitors could both succeed (11 monitors). A transaction or a per-user counter would fix it; not worth it at this scale.
 - Until 5.1, `GET /monitors/:id` always returns `openIncident: null`, even when an incident is open (task 5.1 adds it with the stats).
 - Checker race window (task 4.2): a pause can still land in the few ms between the runner's monitor update and its incident write, so an incident could be opened on a just-paused monitor. Very unlikely; a transaction would close it.
-- 4.2's "done when" (a real public URL and an unreachable one) has not been run yet, and `runCheck` has no automated tests until 4.4.
+- 4.2's "done when" (a real public URL and an unreachable one) and 4.3's "done when" (server running, a 1 minute monitor gets a check every minute, logs show each tick) have not been run yet. Steps for both are in INTERVIEW_NOTES 4.2 and 4.3.
 
 
 - Known limitation, left on purpose (from the 2.4 Security Reviewer pass): no rate limiting on `POST /auth/login` or `/auth/signup`, so passwords can be guessed without limit. Adding it needs a new error code (429) in `API.md` and either a hand-written limiter or a new dependency. Also listed in `ARCHITECTURE.md` section 11.
@@ -62,6 +64,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Tasks 4.3 Scheduler and 4.4 Checker tests (2026-12-20)
+- Done: 4.3 `scheduler.js`: a node-cron tick every 30 s finds monitors with `isPaused: false` and `nextCheckAt <= now`, runs `runCheck` on them with at most 10 at once (worker pool, `Promise.allSettled`), skips a tick while the previous one runs, logs each tick, and never throws. `server.js` starts it when `CHECKER_ENABLED` is true. 4.4: a local test server and the runner tests, plus scheduler tests.
+- Files: `server/src/checker/scheduler.js`, `server/src/server.js`, `server/tests/setup/testServer.js`, `server/tests/runCheck.test.js`, `server/tests/scheduler.test.js`
+- Tests: 10 suites, 260 tests passing (`npm --prefix server test`, run twice, same result), 26 new. `runCheck.test.js` (15): up, 500, timeout, single failure opens nothing, two failures open an incident at the first failure, a third keeps the same one, recovery with the right `resolvedAt` and duration, plus redirect not followed, `expectedStatusCode`, `CONNECTION_REFUSED`, `UNSAFE_URL` with safety on, and the result thrown away when the monitor is paused, deleted or its URL changed mid-check. `scheduler.test.js` (11): due and unpaused only, failure isolation and counts, tick log, overlap skip, a failed monitor query, and `runWithLimit` (never more than 10, a slow item holds only its slot, result order, empty list). All passed on the first run, so the Bug Hunter agent was not needed.
+- Deviations from docs: none. 4.3's "done when" (a running server) has not been run; only `npm --prefix server test` was used.
+- Notes for next session: 4.5 needs `ALLOW_PRIVATE_URLS=true` and `CHECKER_ENABLED=true` in `server/.env` with a local server to stop and start; with a 1 minute monitor the incident opens about 2 minutes after stopping it (two failed checks), and closes on the first check after starting it again. The tick log prints every 30 s even with nothing due.
 
 ### Tasks 4.1 Incident logic and 4.2 Single check runner (2026-12-20)
 - Done: 4.1 `decideIncident`, a pure function for the ARCHITECTURE.md 5.3 rules. 4.2 `runCheck`: URL safety (skippable for tests), timed `fetch` with `AbortController` and `redirect: "manual"`, up/down and error codes, re-check of the monitor (paused, deleted or URL changed means the result is discarded), save the Check, conditional monitor update with the 5.1 `nextCheckAt` rule, then open or resolve the incident. Added `openIncident` to `incidentService`.
