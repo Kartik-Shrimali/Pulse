@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 4.5 End-to-end manual test of the checker (passed, along with the manual "done when" checks of 4.2 and 4.3)
-- **Next task:** 5.1 Stats service
-- **Tests:** 10 suites, 260 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 5.1 Stats service and 5.2 Checks and incidents endpoints (awaiting Kartik's review; manual "done when" checks not run yet)
+- **Next task:** 5.3 Backend review
+- **Tests:** 12 suites, 313 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -38,6 +38,8 @@ Small decisions that are not in the docs but that every later task must follow (
 - Incident logic (task 4.1): `decideIncident(state, check)` in `checker/incidentLogic.js` takes `{ status, consecutiveFailures, hasOpenIncident, firstFailureAt }` and `{ result, error, checkedAt }` and returns `{ status, consecutiveFailures, incident }`, where `incident` is `null`, `{ action: 'open', startedAt, cause }` or `{ action: 'resolve', resolution: 'recovered', resolvedAt }`. A failed check while an incident is open sets `status: 'down'` (an open incident means down). Opening without a known first failure falls back to the current check's time.
 - Check runner (task 4.2): `runCheck(monitor, { skipUrlSafety })` returns `{ check, monitor, incident }`, or `null` when the result is thrown away. It re-reads the monitor after the request and discards the result if it was deleted, paused **or its `url` changed** meanwhile (decided by Kartik), then updates it with `findOneAndUpdate({ _id, isPaused: false, url })` so a pause or URL change after the re-read is not overwritten either. `checkedAt` is the time the check started. `lastResponseTimeMs` is only updated on an up check. The first failure of a run is found from the newest `consecutiveFailures` checks (oldest contiguous `down`). `incidentService.openIncident` treats a duplicate open incident (11000) as already open and returns null. Error mapping is in `classifyError` (fetch puts the real code in `err.cause`).
 - Scheduler (task 4.3): `checker/scheduler.js` exports `startScheduler()` (node-cron `*/30 * * * * *`, returns the cron task), `runTick()` and `runWithLimit(items, limit, task)`. Overlap protection is our own `isTickRunning` flag, not node-cron 4's `noOverlap` option. The 10 check limit is a pool of 10 workers (not batches of 10), each result captured with `Promise.allSettled`. `runTick` never throws, logs one line per tick (`[checker] tick: N due, X saved, Y discarded, Z failed`) and returns those counts, or `null` if skipped or the monitor query failed. The scheduler calls `runCheck(monitor)` with URL safety on.
+- Stats (task 5.1): `computeStats({ total, up, avgResponseTimeMs })` is the pure formula; `getStats(monitorId, since)` runs the DATA_MODEL.md 5 pipeline (`monitorId` must be an ObjectId, `aggregate` doesn't cast). A window where every check failed gives `uptimePercent: 0, avgResponseTimeMs: null`. The list runs one aggregation per monitor in parallel; the detail runs 24 h, 7 d and `findOpenIncident` in parallel from one `now`. `getMonitor` was replaced by `getMonitorDetail`.
+- Checks and incidents (task 5.2): `since` must be a full ISO date-time with `Z` or an offset (Zod `z.iso.datetime({ offset: true })`); a plain date is a 400. Limit messages are "Limit must be a whole number from 1 to N". Ownership for these routes is checked in `monitorService` (`listMonitorChecks`, `listMonitorIncidents`), which then calls `checkService.listChecks` / `incidentService.listIncidents`, because `incidentService` requiring `monitorService` would be a circular import. Query validation runs before the ownership check, as with PATCH bodies.
 - Checker tests (task 4.4): `tests/setup/testServer.js` gives `startTestServer()` (127.0.0.1, random port, routes `/ok`, `/error`, `/slow?ms=`, `/redirect`, `/flaky` with `setFlaky(status)`, a `requests` list of paths received) and `getClosedPort()`. Tests that need runner behaviour use it with `{ skipUrlSafety: true }`; scheduler tests replace `runCheck` with `jest.mock` instead.
 
 ## Known issues
@@ -45,7 +47,6 @@ Small decisions that are not in the docs but that every later task must follow (
 Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 
 - Monitor limit race (left on purpose, task 3.3): the limit is a count followed by an insert, so two `POST /monitors` at the same moment for a user with 9 monitors could both succeed (11 monitors). A transaction or a per-user counter would fix it; not worth it at this scale.
-- Until 5.1, `GET /monitors/:id` always returns `openIncident: null`, even when an incident is open (task 5.1 adds it with the stats).
 - Checker race window (task 4.2): a pause can still land in the few ms between the runner's monitor update and its incident write, so an incident could be opened on a just-paused monitor. Very unlikely; a transaction would close it.
 - `nextCheckAt` wording: ARCHITECTURE.md 5.1 says "previous + interval, or now + interval if that's in the past", but in 4.5 a late check moved it from 07:32:51 to 07:34:51 (stepping from the previous time), not to now + 1 minute (07:35:00). Behaviour is fine (no drift); check the code and fix the doc wording in 5.3.
 
@@ -64,6 +65,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+### Tasks 5.1 Stats service and 5.2 Checks and incidents endpoints (2026-12-20)
+- Done: 5.1 `statsService.js` (pure `computeStats` plus the DATA_MODEL.md 5 aggregation). `GET /monitors` now returns real `stats24h`, and `GET /monitors/:id` returns `stats.last24h`, `stats.last7d` and the real `openIncident` (fixes the known issue). 5.2 `GET /monitors/:id/checks` (`limit` 1 to 1440, default 50, optional `since`) and `GET /monitors/:id/incidents` (`limit` 1 to 100, default 20), newest first, ownership checked, strict query validation.
+- Files: `server/src/services/statsService.js` (new), `server/src/services/checkService.js` (new), `server/src/services/incidentService.js`, `server/src/services/monitorService.js`, `server/src/controllers/monitorController.js`, `server/src/routes/monitorRoutes.js`, `server/src/validators/monitorSchemas.js`, `server/tests/stats.test.js` (new), `server/tests/checksAndIncidents.test.js` (new), `server/tests/monitors.test.js`
+- Tests: 12 suites, 313 tests passing (`npm --prefix server test`), 53 new: 13 in `stats.test.js`, 36 in `checksAndIncidents.test.js`, 4 in `monitors.test.js`. Two `monitors.test.js` tests that expected the `null` placeholders were updated to the real empty stats (API.md 3.3); that `null` was always meant to be replaced in 5.1. Everything passed on the first run.
+- Deviations from docs: none. Choices the docs don't cover are under project-wide decisions. The plan put ownership in `checkService` / `incidentService`; it moved to `monitorService` to avoid a circular import.
+- Notes for next session: the manual "done when" checks (stats against a count in Atlas, the endpoints in Postman) are not done yet. `since` without `limit` still returns at most 50, so the 7.5 chart must send a higher `limit`. 5.3 should still fix the `nextCheckAt` wording (see Known issues).
+
 ### Task 4.5 End-to-end manual test of the checker (2026-12-20)
 - Done: ran the real server against Atlas with `CHECKER_ENABLED=true` and `ALLOW_PRIVATE_URLS=true` (set back to false afterwards), with a 1 minute monitor on a small local site. Also covers the manual "done when" of 4.2 (`check-once.js`: example.com up, 200, 112 ms; a `.invalid` URL `DNS_FAILURE`, 1 failure) and 4.3 (a tick every 30 s, the monitor checked once a minute).
 - Files: `docs/screenshots/incident-open.png`, `docs/screenshots/incident-resolved.png`
