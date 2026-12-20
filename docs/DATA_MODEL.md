@@ -84,7 +84,7 @@ Relationships are stored as references (an id pointing to another document), not
 |---|---|---|---|---|
 | `userId` | ObjectId (ref User) | Yes | | Owner of the monitor |
 | `name` | String | Yes | | Trimmed, 1 to 50 characters |
-| `url` | String | Yes | | Valid http or https URL, max 2048 characters, must pass URL safety checks |
+| `url` | String | Yes | | Valid http or https URL, max 2048 characters, no username or password, must pass URL safety checks |
 | `intervalMinutes` | Number | Yes | 5 | One of 1, 5, 10 |
 | `timeoutSeconds` | Number | Yes | 10 | Whole number from 1 to 30 |
 | `expectedStatusCode` | Number or null | No | null | null means any status from 200 to 399 counts as up. Otherwise a whole number from 100 to 599 that must match exactly |

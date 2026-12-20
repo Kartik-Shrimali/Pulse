@@ -160,9 +160,9 @@ Used by the hosting platform and the keep-awake ping. Does not touch the databas
 | ---------- | --------------------------------------------- |
 | `name`     | Required, string, trimmed, 1 to 50 characters |
 | `email`    | Required, valid email, stored lowercase       |
-| `password` | Required, string, 8 to 72 characters          |
+| `password` | Required, string, at least 8 characters and at most 72 bytes |
 
-The 72 character limit exists because bcrypt only uses the first 72 bytes of a password.
+The 72 byte limit exists because bcrypt only uses the first 72 bytes of a password. It counts bytes, not characters: a plain letter is 1 byte, but accented letters and emoji take 2 to 4, so a password with them can hold fewer than 72 characters.
 
 ```json
 { "name": "Kartik", "email": "kartik@example.com", "password": "secret123" }
@@ -236,7 +236,7 @@ Returns `{ "monitors": [] }` when the user has none.
 | Field                | Rules                                                                               | Default |
 | -------------------- | ----------------------------------------------------------------------------------- | ------- |
 | `name`               | Required, string, trimmed, 1 to 50 characters                                       |         |
-| `url`                | Required, valid http or https URL, max 2048 characters, must pass URL safety checks |         |
+| `url`                | Required, valid http or https URL, max 2048 characters, no username or password (like `https://user:pass@site.com`), must pass URL safety checks |         |
 | `intervalMinutes`    | Optional, one of 1, 5, 10                                                           | 5       |
 | `timeoutSeconds`     | Optional, whole number from 1 to 30                                                 | 10      |
 | `expectedStatusCode` | Optional, null or whole number from 100 to 599                                      | null    |
@@ -258,6 +258,8 @@ Unknown fields are rejected with `VALIDATION_ERROR`. Fields the server controls 
 ```
 
 **Errors:** `400 VALIDATION_ERROR`, `400 UNSAFE_URL`, `401 UNAUTHORIZED`, `409 MONITOR_LIMIT_REACHED`
+
+A URL with a username or password returns `400 UNSAFE_URL`, even when `ALLOW_PRIVATE_URLS` is `true`.
 
 If the URL's hostname cannot be resolved (for example the domain does not exist yet), the monitor is still created. It is not an error here: its first check records `DNS_FAILURE`. This is safe because the checker runs the URL safety check again before every check, so a hostname that later resolves to a private address is recorded as `UNSAFE_URL` and never called.
 
@@ -291,6 +293,7 @@ Updates one or more settings. Only the fields sent are changed.
 **Side effects** (from `DATA_MODEL.md`)
 - New `url`: `status` becomes `pending`, `consecutiveFailures` becomes 0, `nextCheckAt` becomes now, and any open incident is resolved with `resolution: "url_changed"`.
 - New `intervalMinutes`: `nextCheckAt` becomes now plus the new interval.
+- New `url` and new `intervalMinutes` together: the `url` rule wins, so `nextCheckAt` becomes now.
 
 **200**
 ```json
@@ -345,9 +348,11 @@ Returns checks for one monitor, newest first. The detail page uses it twice: onc
 | Name    | Rules                                                             | Default |
 | ------- | ----------------------------------------------------------------- | ------- |
 | `limit` | Whole number from 1 to 1440                                       | 50      |
-| `since` | Optional ISO date. Only checks at or after this time are returned | none    |
+| `since` | Optional full ISO date-time with `Z` or an offset, for example `2026-12-19T10:00:00Z` or `2026-12-19T15:30:00+05:30`. A plain date such as `2026-12-19` is rejected. Only checks at or after this time are returned | none    |
 
 1440 is the number of checks in 24 hours at a 1 minute interval, which is the most the chart can need.
+
+Unknown query parameters are rejected with `VALIDATION_ERROR`.
 
 **200**
 ```json
@@ -367,6 +372,8 @@ Returns incidents for one monitor, newest first.
 | Name    | Rules                      | Default |
 | ------- | -------------------------- | ------- |
 | `limit` | Whole number from 1 to 100 | 20      |
+
+Unknown query parameters are rejected with `VALIDATION_ERROR`.
 
 **200**
 ```json
