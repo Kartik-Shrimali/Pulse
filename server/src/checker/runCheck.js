@@ -62,26 +62,31 @@ function nextCheckTime(previousNextCheckAt, intervalMinutes, now = new Date()) {
   return scheduled > now ? scheduled : new Date(now.getTime() + intervalMs);
 }
 
-async function timedFetch(url, timeoutSeconds) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+// dns.lookup has no timeout and cannot be cancelled, so this gives up on the
+// promise as soon as the signal aborts. The lookup keeps running in the
+// background and its result is ignored. signal.reason is an AbortError, which
+// classifyError records as TIMEOUT.
+function untilAborted(promise, signal) {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+// The response time covers only the HTTP request, not the safety lookup
+// before it, so it means the same thing with URL safety on or off.
+async function timedFetch(url, signal) {
   const started = performance.now();
-  try {
-    // redirect "manual": a 3xx counts as the answer, and a safe URL can never
-    // send the checker on to an internal address (ARCHITECTURE.md 4.4).
-    const response = await fetch(url, {
-      method: 'GET',
-      redirect: 'manual',
-      signal: controller.signal,
-    });
-    const responseTimeMs = Math.round(performance.now() - started);
-    // Only the status matters; cancelling the body frees the connection
-    // instead of downloading a page nobody reads.
-    if (response.body) response.body.cancel().catch(() => {});
-    return { statusCode: response.status, responseTimeMs };
-  } finally {
-    clearTimeout(timer);
-  }
+  // redirect "manual": a 3xx counts as the answer, and a safe URL can never
+  // send the checker on to an internal address (ARCHITECTURE.md 4.4).
+  const response = await fetch(url, { method: 'GET', redirect: 'manual', signal });
+  const responseTimeMs = Math.round(performance.now() - started);
+  // Only the status matters; cancelling the body frees the connection
+  // instead of downloading a page nobody reads.
+  if (response.body) response.body.cancel().catch(() => {});
+  return { statusCode: response.status, responseTimeMs };
 }
 
 function describe(err) {
@@ -93,13 +98,17 @@ function describe(err) {
 // one broken URL can never crash the checker.
 async function probe(monitor, { skipUrlSafety }) {
   const checkedAt = new Date();
+  // One timeout for the whole check, started before the safety lookup, so a
+  // slow DNS answer cannot make a check run past timeoutSeconds.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), monitor.timeoutSeconds * 1000);
   try {
     // DNS can change after the monitor was saved, so the safety check runs
     // again before every check. assertSafeUrl itself skips the address check
     // when ALLOW_PRIVATE_URLS is true.
-    if (!skipUrlSafety) await assertSafeUrl(monitor.url);
+    if (!skipUrlSafety) await untilAborted(assertSafeUrl(monitor.url), controller.signal);
 
-    const { statusCode, responseTimeMs } = await timedFetch(monitor.url, monitor.timeoutSeconds);
+    const { statusCode, responseTimeMs } = await timedFetch(monitor.url, controller.signal);
     const isUp = isExpectedStatus(statusCode, monitor.expectedStatusCode);
     return {
       checkedAt,
@@ -117,6 +126,8 @@ async function probe(monitor, { skipUrlSafety }) {
       );
     }
     return { checkedAt, result: 'down', statusCode: null, responseTimeMs: null, error };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
