@@ -2,7 +2,7 @@ const { Incident } = require('../models/Incident');
 
 // Closes the monitor's open incident, if there is one. Used when the URL
 // changes (url_changed), when the monitor is paused (paused), and later by the
-// checker (recovered, task 4.2). Returns the resolved incident or null.
+// checker (recovered). Returns the resolved incident or null.
 async function resolveOpenIncident(monitorId, resolution, resolvedAt = new Date()) {
   const incident = await Incident.findOne({ monitorId, status: 'open' });
   if (!incident) return null;
@@ -18,4 +18,19 @@ async function resolveOpenIncident(monitorId, resolution, resolvedAt = new Date(
   return incident.save();
 }
 
-module.exports = { resolveOpenIncident };
+const DUPLICATE_KEY = 11000;
+
+// Opens an incident for the monitor (used by the checker, task 4.2). The
+// partial unique index allows only one open incident per monitor, so if one is
+// already open MongoDB refuses the insert; that means "already open", not a
+// failure, and null is returned.
+async function openIncident(monitorId, startedAt, cause) {
+  try {
+    return await Incident.create({ monitorId, status: 'open', startedAt, cause });
+  } catch (err) {
+    if (err.code === DUPLICATE_KEY) return null;
+    throw err;
+  }
+}
+
+module.exports = { resolveOpenIncident, openIncident };
