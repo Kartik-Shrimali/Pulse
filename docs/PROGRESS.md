@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 3.3 Monitor CRUD endpoints (awaiting Kartik's review)
-- **Next task:** 3.4 Pause and resume
-- **Tests:** 7 suites, 202 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 3.4 Pause and resume and 3.5 Monitor tests, done together (awaiting Kartik's review)
+- **Next task:** 4.1 Incident logic as a pure function
+- **Tests:** 7 suites, 221 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -34,6 +34,7 @@ Small decisions that are not in the docs but that every later task must follow (
 - Unresolvable hostnames (decided by Kartik after 3.2): `POST /monitors` and `PATCH /monitors/:id` accept a URL whose hostname does not resolve, and its first check records `DNS_FAILURE`. Written into `API.md` 3.3 under both endpoints. In 3.3 the service should treat only DNS lookup errors from `assertSafeUrl` as "accept" (errors with `syscall: 'getaddrinfo'`, such as `ENOTFOUND` or `EAI_AGAIN`). `UNSAFE_URL` still returns 400, and any other error still goes to `errorHandler` as a 500. Safe because the checker re-runs `assertSafeUrl` before every check.
 - Monitor PATCH (task 3.3, decided by Kartik): a field only counts as "new" if its value really differs, so resending the current `url` or `intervalMinutes` has no side effects. When `url` and `intervalMinutes` both change, the `url` rule wins and `nextCheckAt` becomes now.
 - Monitors (task 3.3): routes use `router.use(auth)` then `validate(...)`, so a request without a token is 401 before its body is looked at. `incidentService.resolveOpenIncident(monitorId, resolution, at)` is the one place that closes incidents (whole-second `durationSeconds`); 3.4 pause and 4.2 recovery should reuse it. `errorHandler` maps a Mongoose `ValidationError` to `400 VALIDATION_ERROR` with `{ field: path, message }` details (backstop only). Monitor not found messages are "Monitor not found"; the limit message is "You can have at most 10 monitors".
+- Pause and resume (task 3.4): neither endpoint has a body schema, and any body sent is ignored, because API.md 3.3 lists only `401` and `404` for them (rejecting a body would add an error the docs don't describe). Pause only sets `isPaused` and resolves an open incident with `paused`; it leaves `status`, `consecutiveFailures` and `nextCheckAt` alone. A repeat call returns early without saving, so it really changes nothing (`updatedAt` included).
 
 ## Known issues
 
@@ -57,6 +58,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+
+### Tasks 3.4 Pause and resume and 3.5 Monitor tests (2026-12-20)
+- Done: `POST /monitors/:id/pause` (sets `isPaused`, then resolves an open incident with `resolution: "paused"` via `resolveOpenIncident`) and `POST /monitors/:id/resume` (`isPaused` false, `pending`, 0 failures, due now), both returning `200 { monitor }` and both doing nothing on a repeat call. 3.5 added the pause and resume tests; the rest of its list was already covered by the 3.3 tests.
+- Files: `server/src/services/monitorService.js`, `server/src/controllers/monitorController.js`, `server/src/routes/monitorRoutes.js`, `server/src/services/incidentService.js` (comment only), `server/tests/monitors.test.js`
+- Tests: 7 suites, 221 tests passing (`npm --prefix server test`), 19 new: 401 without a token on both routes, pause (state kept, incident resolved as paused with about 600 s duration, old resolved incidents untouched, no incident, twice is safe, body ignored, user B's monitor 404 and unchanged, invalid ids 404), resume (reset and due now, not paused changes nothing, twice is safe, body ignored, user B 404 and still paused, invalid ids 404) and a pause then resume round trip. All passed on the first run. Not checked in Postman (test suite only).
+- Deviations from docs: none. Ignoring the request body is recorded under project-wide decisions.
+- Notes for next session: the checker (4.2) must only pick up `isPaused: false` monitors, and should re-read `isPaused` (or update with `isPaused: false` in the filter) before saving its result, because a check already running when the user pauses could otherwise reopen an incident on a paused monitor. Two pause calls at the same moment can both pass the "already paused" check; the worst case is the incident's `resolvedAt` written twice a few ms apart.
 
 ### Task 3.3 Monitor CRUD endpoints (2026-12-19)
 - Done: `GET /monitors`, `POST /monitors`, `GET /monitors/:id`, `PATCH /monitors/:id`, `DELETE /monitors/:id` as in API.md 3.3, with stats left `null` (`stats24h` per list item, `stats` and `openIncident` on the detail). Ownership (404 for other users' monitors and invalid ids), the 10 monitor limit (409), URL safety (400 `UNSAFE_URL`, unresolvable hostnames accepted), PATCH side effects including resolving an open incident with `url_changed`, and cascade delete of checks and incidents.
