@@ -6,9 +6,9 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 3.4 Pause and resume and 3.5 Monitor tests, done together (awaiting Kartik's review)
-- **Next task:** 4.1 Incident logic as a pure function
-- **Tests:** 7 suites, 221 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
+- **Last completed task:** 4.1 Incident logic and 4.2 Single check runner, done together (awaiting Kartik's review; 4.2's manual "done when" not run yet)
+- **Next task:** 4.3 Scheduler
+- **Tests:** 8 suites, 234 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
 ## Project-wide decisions made during the build
@@ -35,6 +35,8 @@ Small decisions that are not in the docs but that every later task must follow (
 - Monitor PATCH (task 3.3, decided by Kartik): a field only counts as "new" if its value really differs, so resending the current `url` or `intervalMinutes` has no side effects. When `url` and `intervalMinutes` both change, the `url` rule wins and `nextCheckAt` becomes now.
 - Monitors (task 3.3): routes use `router.use(auth)` then `validate(...)`, so a request without a token is 401 before its body is looked at. `incidentService.resolveOpenIncident(monitorId, resolution, at)` is the one place that closes incidents (whole-second `durationSeconds`); 3.4 pause and 4.2 recovery should reuse it. `errorHandler` maps a Mongoose `ValidationError` to `400 VALIDATION_ERROR` with `{ field: path, message }` details (backstop only). Monitor not found messages are "Monitor not found"; the limit message is "You can have at most 10 monitors".
 - Pause and resume (task 3.4): neither endpoint has a body schema, and any body sent is ignored, because API.md 3.3 lists only `401` and `404` for them (rejecting a body would add an error the docs don't describe). Pause only sets `isPaused` and resolves an open incident with `paused`; it leaves `status`, `consecutiveFailures` and `nextCheckAt` alone. A repeat call returns early without saving, so it really changes nothing (`updatedAt` included).
+- Incident logic (task 4.1): `decideIncident(state, check)` in `checker/incidentLogic.js` takes `{ status, consecutiveFailures, hasOpenIncident, firstFailureAt }` and `{ result, error, checkedAt }` and returns `{ status, consecutiveFailures, incident }`, where `incident` is `null`, `{ action: 'open', startedAt, cause }` or `{ action: 'resolve', resolution: 'recovered', resolvedAt }`. A failed check while an incident is open sets `status: 'down'` (an open incident means down). Opening without a known first failure falls back to the current check's time.
+- Check runner (task 4.2): `runCheck(monitor, { skipUrlSafety })` returns `{ check, monitor, incident }`, or `null` when the result is thrown away. It re-reads the monitor after the request and discards the result if it was deleted, paused **or its `url` changed** meanwhile (decided by Kartik), then updates it with `findOneAndUpdate({ _id, isPaused: false, url })` so a pause or URL change after the re-read is not overwritten either. `checkedAt` is the time the check started. `lastResponseTimeMs` is only updated on an up check. The first failure of a run is found from the newest `consecutiveFailures` checks (oldest contiguous `down`). `incidentService.openIncident` treats a duplicate open incident (11000) as already open and returns null. Error mapping is in `classifyError` (fetch puts the real code in `err.cause`).
 
 ## Known issues
 
@@ -42,6 +44,8 @@ Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 
 - Monitor limit race (left on purpose, task 3.3): the limit is a count followed by an insert, so two `POST /monitors` at the same moment for a user with 9 monitors could both succeed (11 monitors). A transaction or a per-user counter would fix it; not worth it at this scale.
 - Until 5.1, `GET /monitors/:id` always returns `openIncident: null`, even when an incident is open (task 5.1 adds it with the stats).
+- Checker race window (task 4.2): a pause can still land in the few ms between the runner's monitor update and its incident write, so an incident could be opened on a just-paused monitor. Very unlikely; a transaction would close it.
+- 4.2's "done when" (a real public URL and an unreachable one) has not been run yet, and `runCheck` has no automated tests until 4.4.
 
 
 - Known limitation, left on purpose (from the 2.4 Security Reviewer pass): no rate limiting on `POST /auth/login` or `/auth/signup`, so passwords can be guessed without limit. Adding it needs a new error code (429) in `API.md` and either a hand-written limiter or a new dependency. Also listed in `ARCHITECTURE.md` section 11.
