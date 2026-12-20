@@ -51,7 +51,7 @@ Every error uses the same shape:
 | HTTP | Code                    | When                                                                                      |
 | ---- | ----------------------- | ----------------------------------------------------------------------------------------- |
 | 400  | `VALIDATION_ERROR`      | Body or query parameters fail validation                                                  |
-| 400  | `UNSAFE_URL`            | URL points to localhost, a private network or a reserved address                          |
+| 400  | `UNSAFE_URL`            | URL points to localhost, a private network or a reserved address, or contains a username or password |
 | 401  | `UNAUTHORIZED`          | Token missing, invalid or expired                                                         |
 | 401  | `INVALID_CREDENTIALS`   | Wrong email or password at login                                                          |
 | 404  | `NOT_FOUND`             | Resource does not exist or belongs to another user                                        |
@@ -261,7 +261,7 @@ Unknown fields are rejected with `VALIDATION_ERROR`. Fields the server controls 
 
 A URL with a username or password returns `400 UNSAFE_URL`, even when `ALLOW_PRIVATE_URLS` is `true`.
 
-If the URL's hostname cannot be resolved (for example the domain does not exist yet), the monitor is still created. It is not an error here: its first check records `DNS_FAILURE`. This is safe because the checker runs the URL safety check again before every check, so a hostname that later resolves to a private address is recorded as `UNSAFE_URL` and never called.
+If the URL's hostname cannot be resolved (for example the domain does not exist yet), the monitor is still created. It is not an error here: its first check records `DNS_FAILURE`. This is safe because the checker runs the URL safety check again before every check, so a hostname that later resolves to a private address …is recorded as `UNSAFE_URL` and not called. The one exception is DNS rebinding, a DNS answer that changes in the moment between the safety check and the request (see `ARCHITECTURE.md` 4.4).
 
 #### `GET /monitors/:id`
 **Auth:** required

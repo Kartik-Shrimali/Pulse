@@ -184,7 +184,7 @@ Reference: `DATA_MODEL.md` section 5, `API.md` 3.3 to 3.5.
   - **Done when:** both endpoints match `API.md` and tests pass.
   - **Commit:** `feat(server): checks and incidents endpoints`
 
-- [ ] **5.3 Backend review**
+- [X] **5.3 Backend review**
   - Run the full test suite. Read through every route against `API.md` and fix any mismatch.
   - **Code0:** run the PR Reviewer agent over the whole server. Record its findings and what you acted on.
   - **Done when:** all tests pass and every endpoint matches the doc.

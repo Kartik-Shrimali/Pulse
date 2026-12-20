@@ -100,3 +100,17 @@ Newest entry first. Use this format:
 
 **Screenshot:** 
 ![Function tracing](code0-screenshots/4-functions-trace.png)
+
+
+## 5. PR Reviewer on the whole backend (task 5.3)
+
+**Feature used:** PR Reviewer agent, then Planned mode for the fixes
+**Screenshot:** code0-screenshots/5-pr-review.png
+
+**What I asked:** review everything in server/src against API.md, ARCHITECTURE.md and DATA_MODEL.md, and only report findings with a severity, without changing files.
+
+**What it found:** no blockers, one major issue (DNS rebinding: the safety check and fetch each do their own DNS lookup, so a domain can pass the check and then point the request at an internal address), four minor bugs and five places where the docs and code disagreed. It also checked PROGRESS.md so it didn't repeat known issues, and it showed that one issue I had logged (the nextCheckAt wording) wasn't actually a bug.
+
+**What I decided:** I fixed four things in code: passwords limited to 72 bytes instead of 72 characters, URLs with a username or password rejected, the check timeout started before the DNS lookup, and JWT_EXPIRES_IN checked at startup. I documented DNS rebinding as a known limitation with the fix (connect only to the checked IP using http.request's lookup option), because the fix meant rewriting the core of the checker close to the deadline. The URL-change and delete race went into known issues, and the docs were updated for the rest.
+
+**Result:** 22 new tests, 335 passing. When CodeZero described the race differently from the reviewer, I corrected it before approving the plan.
