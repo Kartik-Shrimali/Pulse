@@ -1,5 +1,7 @@
 const { z } = require('zod');
 
+const MAX_PASSWORD_BYTES = 72;
+
 // Zod's default messages ("Invalid input: expected string, received undefined")
 // are written for developers. These are shown to users by the client, so each
 // rule says plainly what is wrong.
@@ -25,11 +27,15 @@ const signupSchema = z.strictObject(
       .min(1, 'Name is required')
       .max(50, 'Name must be 50 characters or fewer'),
     email,
-    // Not trimmed: spaces can be part of a password. 72 is bcrypt's limit
-    // (API.md 3.2).
+    // Not trimmed: spaces can be part of a password. bcrypt silently ignores
+    // everything after the first 72 bytes, and "é" or an emoji takes 2 to 4
+    // bytes, so the upper limit counts bytes, not characters (API.md 3.2).
     password: requiredString('Password')
-      .min(8, 'Password must be 8 to 72 characters')
-      .max(72, 'Password must be 8 to 72 characters'),
+      .min(8, 'Password must be at least 8 characters')
+      .refine(
+        (value) => Buffer.byteLength(value, 'utf8') <= MAX_PASSWORD_BYTES,
+        'Password must be at most 72 bytes (accented letters and emoji count as more than one)'
+      ),
   },
   { error: 'Request body must be a JSON object' }
 );

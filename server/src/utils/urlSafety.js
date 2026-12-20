@@ -75,6 +75,11 @@ function parseHttpUrl(url) {
   if (!ALLOWED_PROTOCOLS.includes(parsed.protocol)) {
     throw unsafe('Only http and https URLs are allowed');
   }
+  // fetch refuses URLs with credentials anyway, and a password stored in a
+  // monitor URL would be shown on the dashboard and kept in the database.
+  if (parsed.username !== '' || parsed.password !== '') {
+    throw unsafe('URLs with a username or password are not allowed');
+  }
   return parsed;
 }
 
@@ -88,7 +93,7 @@ function parseHttpUrl(url) {
 // Options exist for tests and local work only: `lookup` replaces dns.lookup so
 // tests never use the internet, and `allowPrivate` (default ALLOW_PRIVATE_URLS,
 // which env.js refuses in production) skips the address check. The protocol
-// check always runs.
+// and credentials checks always run.
 async function assertSafeUrl(
   url,
   { lookup = dns.promises.lookup, allowPrivate = env.ALLOW_PRIVATE_URLS } = {}

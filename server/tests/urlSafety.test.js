@@ -104,6 +104,34 @@ describe('assertSafeUrl: other blocked URLs', () => {
   });
 });
 
+describe('assertSafeUrl: usernames and passwords in URLs', () => {
+  const CREDENTIALS_MESSAGE = 'URLs with a username or password are not allowed';
+
+  test.each([
+    'https://user@example.com',
+    'https://user:secret@example.com/health',
+    'https://:secret@example.com',
+  ])('blocks %s before any DNS lookup', async (url) => {
+    const lookup = jest.fn();
+    await expectUnsafe(assertSafeUrl(url, { lookup }), CREDENTIALS_MESSAGE);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  test('still blocks them when allowPrivate is true', async () => {
+    await expectUnsafe(
+      assertSafeUrl('http://user:secret@localhost:3000', { allowPrivate: true }),
+      CREDENTIALS_MESSAGE
+    );
+  });
+
+  test('allows an @ in the path or query', async () => {
+    const lookup = fakeLookup(PUBLIC_IP);
+    await expect(
+      assertSafeUrl('https://example.com/users/@kartik?email=a@b.com', { lookup })
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe('assertSafeUrl: DNS errors and the private URL switch', () => {
   test('passes a DNS error on unchanged so the checker can record DNS_FAILURE', async () => {
     const dnsError = Object.assign(new Error('getaddrinfo ENOTFOUND nope.invalid'), {

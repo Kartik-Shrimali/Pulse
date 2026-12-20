@@ -247,6 +247,18 @@ describe('POST /monitors', () => {
     expect(await Monitor.countDocuments()).toBe(0);
   });
 
+  test('rejects a URL with a username and password with 400 UNSAFE_URL', async () => {
+    const res = await api('post', '').send({
+      ...validMonitor,
+      url: 'https://admin:secret@api.example.com/health',
+    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: { code: 'UNSAFE_URL', message: 'URLs with a username or password are not allowed' },
+    });
+    expect(await Monitor.countDocuments()).toBe(0);
+  });
+
   test.each(['not-registered-yet.example.com', 'dns-timeout.example.com'])(
     'accepts %s, a hostname that does not resolve (first check records DNS_FAILURE)',
     async (hostname) => {
@@ -542,6 +554,19 @@ describe('PATCH /monitors/:id', () => {
     const stored = await Monitor.findById(id);
     expect(stored).toMatchObject({ name: 'Portfolio API', url: validMonitor.url, status: 'down' });
     expect(await Incident.countDocuments({ monitorId: id, status: 'open' })).toBe(1);
+  });
+
+  test('a new url with a username or password is 400 UNSAFE_URL and changes nothing', async () => {
+    const { id } = await runningMonitor();
+
+    const res = await api('patch', `/${id}`).send({ url: 'https://admin:secret@status.example.com/' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual({
+      code: 'UNSAFE_URL',
+      message: 'URLs with a username or password are not allowed',
+    });
+    expect((await Monitor.findById(id)).url).toBe(validMonitor.url);
   });
 
   test('a new url that does not resolve is accepted', async () => {

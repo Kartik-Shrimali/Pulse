@@ -70,21 +70,33 @@ describe('validate middleware with the signup schema', () => {
     expectValidationError(res, [{ field: 'email', message: 'Must be a valid email address' }]);
   });
 
-  it('rejects a password shorter than 8 or longer than 72 characters', async () => {
+  const TOO_LONG = 'Password must be at most 72 bytes (accented letters and emoji count as more than one)';
+
+  it('rejects a password shorter than 8 characters or longer than 72 bytes', async () => {
     const short = await request(testApp).post('/signup').send({ ...validSignup, password: '1234567' });
     const long = await request(testApp).post('/signup').send({ ...validSignup, password: 'a'.repeat(73) });
 
-    const details = [{ field: 'password', message: 'Password must be 8 to 72 characters' }];
-    expectValidationError(short, details);
-    expectValidationError(long, details);
+    expectValidationError(short, [{ field: 'password', message: 'Password must be at least 8 characters' }]);
+    expectValidationError(long, [{ field: 'password', message: TOO_LONG }]);
   });
 
-  it('accepts passwords of exactly 8 and 72 characters', async () => {
+  it('accepts passwords of exactly 8 characters and 72 bytes', async () => {
     const min = await request(testApp).post('/signup').send({ ...validSignup, password: 'a'.repeat(8) });
     const max = await request(testApp).post('/signup').send({ ...validSignup, password: 'a'.repeat(72) });
 
     expect(min.status).toBe(200);
     expect(max.status).toBe(200);
+  });
+
+  // "€" is 3 bytes in UTF-8, so 25 of them is only 25 characters but 75 bytes,
+  // which bcrypt would cut down to the first 24.
+  it('counts bytes, not characters, for the upper limit', async () => {
+    const over = await request(testApp).post('/signup').send({ ...validSignup, password: '€'.repeat(25) });
+    const exact = await request(testApp).post('/signup').send({ ...validSignup, password: '€'.repeat(24) });
+
+    expectValidationError(over, [{ field: 'password', message: TOO_LONG }]);
+    expect(exact.status).toBe(200);
+    expect(exact.body.body.password).toBe('€'.repeat(24));
   });
 
   it('rejects a name that is blank after trimming or longer than 50 characters', async () => {
