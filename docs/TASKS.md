@@ -171,14 +171,14 @@ Reference: `ARCHITECTURE.md` section 5, `DATA_MODEL.md` 3.3 and 3.4.
 
 Reference: `DATA_MODEL.md` section 5, `API.md` 3.3 to 3.5.
 
-- [ ] **5.1 Stats service**
+- [X] **5.1 Stats service**
   - `services/statsService.js` with a pure function for the uptime formula and the aggregation pipeline from `DATA_MODEL.md` 5.
   - Add `stats24h` to `GET /monitors` and `stats.last24h`, `stats.last7d` and `openIncident` to `GET /monitors/:id`.
   - Unit tests for the pure function, including zero checks returning `null`.
   - **Done when:** stats appear in the responses and match a manual count from the database.
   - **Commit:** `feat(server): uptime and response time stats`
 
-- [ ] **5.2 Checks and incidents endpoints**
+- [X] **5.2 Checks and incidents endpoints**
   - `GET /monitors/:id/checks` with `limit` and `since`, and `GET /monitors/:id/incidents` with `limit`, both newest first and ownership checked.
   - Tests for both, including validation of query parameters.
   - **Done when:** both endpoints match `API.md` and tests pass.
