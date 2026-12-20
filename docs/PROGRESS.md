@@ -6,8 +6,8 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 4.3 Scheduler and 4.4 Checker tests, done together (awaiting Kartik's review; the manual "done when" of 4.2 and 4.3 not run yet)
-- **Next task:** 4.5 End-to-end manual test of the checker
+- **Last completed task:** 4.5 End-to-end manual test of the checker (passed, along with the manual "done when" checks of 4.2 and 4.3)
+- **Next task:** 5.1 Stats service
 - **Tests:** 10 suites, 260 tests, all passing (`npm --prefix server test`). The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
 - **Deployed:** no
 
@@ -47,7 +47,7 @@ Bugs or problems that are not fixed yet. Remove a line once it is fixed.
 - Monitor limit race (left on purpose, task 3.3): the limit is a count followed by an insert, so two `POST /monitors` at the same moment for a user with 9 monitors could both succeed (11 monitors). A transaction or a per-user counter would fix it; not worth it at this scale.
 - Until 5.1, `GET /monitors/:id` always returns `openIncident: null`, even when an incident is open (task 5.1 adds it with the stats).
 - Checker race window (task 4.2): a pause can still land in the few ms between the runner's monitor update and its incident write, so an incident could be opened on a just-paused monitor. Very unlikely; a transaction would close it.
-- 4.2's "done when" (a real public URL and an unreachable one) and 4.3's "done when" (server running, a 1 minute monitor gets a check every minute, logs show each tick) have not been run yet. Steps for both are in INTERVIEW_NOTES 4.2 and 4.3.
+- `nextCheckAt` wording: ARCHITECTURE.md 5.1 says "previous + interval, or now + interval if that's in the past", but in 4.5 a late check moved it from 07:32:51 to 07:34:51 (stepping from the previous time), not to now + 1 minute (07:35:00). Behaviour is fine (no drift); check the code and fix the doc wording in 5.3.
 
 
 - Known limitation, left on purpose (from the 2.4 Security Reviewer pass): no rate limiting on `POST /auth/login` or `/auth/signup`, so passwords can be guessed without limit. Adding it needs a new error code (429) in `API.md` and either a hand-written limiter or a new dependency. Also listed in `ARCHITECTURE.md` section 11.
@@ -64,6 +64,12 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+### Task 4.5 End-to-end manual test of the checker (2026-12-20)
+- Done: ran the real server against Atlas with `CHECKER_ENABLED=true` and `ALLOW_PRIVATE_URLS=true` (set back to false afterwards), with a 1 minute monitor on a small local site. Also covers the manual "done when" of 4.2 (`check-once.js`: example.com up, 200, 112 ms; a `.invalid` URL `DNS_FAILURE`, 1 failure) and 4.3 (a tick every 30 s, the monitor checked once a minute).
+- Files: `docs/screenshots/incident-open.png`, `docs/screenshots/incident-resolved.png`
+- Tests: manual, passed. Stopped the site at about 07:36 UTC. The 07:37 check failed, and the 07:38 check opened an incident with `startedAt` 07:37:00 and cause `CONNECTION_REFUSED` (the monitor turned `down`). Restarted the site. The 07:42 check resolved it as `recovered`, `durationSeconds` 300, and the monitor was back to `up` with 0 failures.
+- Deviations from docs: none in behaviour. See Known issues for the `nextCheckAt` wording.
+- Notes for next session: on Windows, selecting text in the cmd window pauses the server's output and with it the checker, so a few ticks were missed at first. Not a bug in Pulse. `GET /monitors/:id` showed `openIncident: null` during the outage, as expected until 5.1.
 
 ### Tasks 4.3 Scheduler and 4.4 Checker tests (2026-12-20)
 - Done: 4.3 `scheduler.js`: a node-cron tick every 30 s finds monitors with `isPaused: false` and `nextCheckAt <= now`, runs `runCheck` on them with at most 10 at once (worker pool, `Promise.allSettled`), skips a tick while the previous one runs, logs each tick, and never throws. `server.js` starts it when `CHECKER_ENABLED` is true. 4.4: a local test server and the runner tests, plus scheduler tests.

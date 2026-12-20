@@ -163,7 +163,7 @@ Reference: `ARCHITECTURE.md` section 5, `DATA_MODEL.md` 3.3 and 3.4.
   - **Code0:** if any test fails along the way, use the Bug Hunter agent on it. Record the bug, its explanation, what you confirmed yourself and the fix.
   - **Commit:** `test(checker): check runner and incident tests`
 
-- [ ] **4.5 End-to-end manual test of the checker**
+- [X] **4.5 End-to-end manual test of the checker**
   - Run a tiny local server (or a free public test endpoint), add it as a 1 minute monitor with `ALLOW_PRIVATE_URLS=true` locally, stop the server, wait for the incident to open, start it again and confirm the incident closes.
   - **Done when:** the incident has the correct start time, end time and duration in the database. Note the result for the README.
 
