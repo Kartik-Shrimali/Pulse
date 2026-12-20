@@ -63,6 +63,13 @@ Newest entry first. Use this format:
 - Notes for next session: anything the next task needs to know
 ```
 
+### Tasks 4.1 Incident logic and 4.2 Single check runner (2026-12-20)
+- Done: 4.1 `decideIncident`, a pure function for the ARCHITECTURE.md 5.3 rules. 4.2 `runCheck`: URL safety (skippable for tests), timed `fetch` with `AbortController` and `redirect: "manual"`, up/down and error codes, re-check of the monitor (paused, deleted or URL changed means the result is discarded), save the Check, conditional monitor update with the 5.1 `nextCheckAt` rule, then open or resolve the incident. Added `openIncident` to `incidentService`.
+- Files: `server/src/checker/incidentLogic.js`, `server/src/checker/runCheck.js`, `server/src/services/incidentService.js`, `server/tests/incidentLogic.test.js`
+- Tests: 8 suites, 234 tests passing (`npm --prefix server test`), 13 new in `incidentLogic.test.js` (every 5.3 rule, including 3+ failures with no open incident, the fallback start time and purity). All passed on the first run. `runCheck` is not loaded by any test yet (runner tests are 4.4, agreed with Kartik), so it has not been executed.
+- Deviations from docs: none.
+- Notes for next session: 4.2's manual "done when" is still to do (script in INTERVIEW_NOTES 4.2). 4.3 should query `{ isPaused: false, nextCheckAt: { $lte: now } }`, call `runCheck(monitor)` for each and use `Promise.allSettled`; `runCheck` already logs its own database errors before rethrowing, so the scheduler need not log them again. 4.4 tests pass `{ skipUrlSafety: true }` for the localhost test server.
+
 ### Tasks 3.4 Pause and resume and 3.5 Monitor tests (2026-12-20)
 - Done: `POST /monitors/:id/pause` (sets `isPaused`, then resolves an open incident with `resolution: "paused"` via `resolveOpenIncident`) and `POST /monitors/:id/resume` (`isPaused` false, `pending`, 0 failures, due now), both returning `200 { monitor }` and both doing nothing on a repeat call. 3.5 added the pause and resume tests; the rest of its list was already covered by the 3.3 tests.
 - Files: `server/src/services/monitorService.js`, `server/src/controllers/monitorController.js`, `server/src/routes/monitorRoutes.js`, `server/src/services/incidentService.js` (comment only), `server/tests/monitors.test.js`
