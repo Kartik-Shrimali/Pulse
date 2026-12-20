@@ -194,13 +194,13 @@ Reference: `DATA_MODEL.md` section 5, `API.md` 3.3 to 3.5.
 
 Reference: `ARCHITECTURE.md` section 6.
 
-- [ ] **6.1 Initialise the client**
+- [X] **6.1 Initialise the client**
   - Create `client/` with Vite and React. Install React Router, Axios, Recharts and Tailwind CSS.
   - Add `client/.env.example` with `VITE_API_URL`.
   - **Done when:** the app runs locally and shows a placeholder page styled with Tailwind.
   - **Commit:** `chore(client): initialise react app`
 
-- [ ] **6.2 API client and auth context**
+- [X] **6.2 API client and auth context**
   - `api/client.js` with the Axios instance and both interceptors (attach token, handle 401).
   - API functions in `api/` matching every endpoint in `API.md`.
   - `context/AuthContext.jsx` with `login`, `signup`, `logout`, and a check against `/auth/me` on page load.
