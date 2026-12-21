@@ -299,11 +299,11 @@ Each one gets its own tests, commit and a short section in the README.
 
 ## Phase 12. Documentation and submission
 
-- [ ] **12.1 README**
+- [X] **12.1 README**
   - Project name and description, features, technologies, architecture (link to docs and include the diagram), setup and installation, how to run, how to run tests, environment variables, screenshots or a short demo video, testing results from 4.5 and 8.1, known limitations (from `ARCHITECTURE.md` 11), and the AI development section.
   - **Done when:** someone new could clone the repo and run Pulse using only the README.
 
-- [ ] **12.2 AI development section**
+- [X] **12.2 AI development section**
   - Write the README section from `docs/CODE0_LOG.md`, describing 3 to 5 real Code0 activities, how each helped, what was verified independently and the outcome. Mention honestly how Claude Code was used through Code0.
   - **Done when:** every activity described matches a real log entry.
 

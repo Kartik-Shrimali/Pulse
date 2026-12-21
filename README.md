@@ -5,6 +5,7 @@ Pulse is an uptime monitor built with the MERN stack (MongoDB, Express, React, N
 It was built for the Frigga Cloud Software Developer Intern assessment.
 
 **Live app:** https://pulse-monitor-nu.vercel.app
+
 **API health check:** https://pulse-api-ddh5.onrender.com/api/health
 
 The full planning documents are in the [`docs/`](docs) folder.
@@ -248,4 +249,20 @@ Render's free instance goes to sleep after about 15 minutes without requests, wh
 
 ## AI development experience
 
-TODO Kartik
+I used AI heavily on this project, and I want to be clear about how.
+
+**How I worked.** Before any code existed I planned the project with AI help and turned it into planning docs (PRD, architecture, data model, API contract, UI spec and a task list), making the decisions myself, so the AI had a fixed target and couldn't invent behaviour.Then I built Pulse one small task at a time. For each task the AI proposed a plan, I approved or changed it, it wrote the code and tests, and I reviewed the result, ran the manual checks and committed. Most of the code was written by AI. My part was planning the system, making the decisions, reviewing every task and testing it myself. The decisions marked "decided by Kartik" in [PROGRESS.md](docs/PROGRESS.md) are the places where I chose between options.
+
+**Tools.** I used Claude Code through the Code0 extension for the backend. When I hit Code0's daily limit on Sunday evening, I continued with Claude Code directly in the terminal for the frontend pages and one fix after deployment. The README itself was written with Code0.
+
+**Five Code0 activities** (details and screenshots in [docs/CODE0_LOG.md](docs/CODE0_LOG.md)):
+
+1. **Docs review with Chat and Planned mode.** Before writing code, I had Code0 review my planning docs. It found real gaps, for example what should happen to an open incident when a monitor's URL changes, and I decided how to fix each one.
+2. **Debugging the test setup.** Jest could not connect to the in-memory MongoDB ("Missing required sub-document 'driver'"). We ruled out the MongoDB version, showed the connection worked outside Jest, and traced it to Jest blocking a dynamic import inside the MongoDB driver.
+3. **Security Reviewer and Test Writer on auth.** The review found that a weak JWT secret was accepted and that a large request body caused a 500. I fixed both, and kept rate limiting as a documented limitation.
+4. **Functions view.** I used it to trace how the monitor routes connect to the controllers and services, and checked that the structure matched the architecture doc.
+5. **PR Reviewer on the whole backend.** It found a DNS rebinding risk, a bcrypt byte limit issue, a timeout gap and several places where the docs and code disagreed. I fixed four in code, documented DNS rebinding as a known limitation with the fix, and corrected the docs.
+
+**What I verified myself.** I ran an outage test by stopping a local site and watching an incident open after two failed checks and close with a 300 second duration that matched the clock. I checked every page in the browser, including at phone width, and on the live site. That caught a bug the build didn't: the chart was empty for a monitor where every check had failed. It was then fixed and proven by rendering the chart in a headless browser.
+
+**What I learned.** The planning docs mattered more than the prompts. With a clear contract to follow, the AI's output stayed consistent, and when something was unclear it asked instead of guessing. I also learned that "the build passes" is not proof that something works.
