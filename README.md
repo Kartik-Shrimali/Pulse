@@ -77,15 +77,23 @@ You need Node.js 18 or later and a MongoDB database (a free MongoDB Atlas cluste
 git clone https://github.com/Kartik-Shrimali/Pulse.git
 cd Pulse
 
-npm install --prefix server
-npm install --prefix client
+cd server
+npm install
+cd ../client
+npm install
+cd ..
 ```
 
 Then create the two `.env` files from the examples and fill in your values (see [Environment variables](#environment-variables)).
 
 ```bash
+# macOS, Linux or Git Bash
 cp server/.env.example server/.env
 cp client/.env.example client/.env
+
+# Windows Command Prompt
+copy server\.env.example server\.env
+copy client\.env.example client\.env
 ```
 
 At minimum, set `MONGODB_URI` and `JWT_SECRET` in `server/.env`.
@@ -251,7 +259,7 @@ Render's free instance goes to sleep after about 15 minutes without requests, wh
 
 I used AI heavily on this project, and I want to be clear about how.
 
-**How I worked.** Before any code existed I planned the project with AI help and turned it into planning docs (PRD, architecture, data model, API contract, UI spec and a task list), making the decisions myself, so the AI had a fixed target and couldn't invent behaviour.Then I built Pulse one small task at a time. For each task the AI proposed a plan, I approved or changed it, it wrote the code and tests, and I reviewed the result, ran the manual checks and committed. Most of the code was written by AI. My part was planning the system, making the decisions, reviewing every task and testing it myself. The decisions marked "decided by Kartik" in [PROGRESS.md](docs/PROGRESS.md) are the places where I chose between options.
+**How I worked.** Before any code existed I planned the project with AI help and turned it into planning docs (PRD, architecture, data model, API contract, UI spec and a task list), making the decisions myself, so the AI had a fixed target and couldn't invent behaviour. Then I built Pulse one small task at a time. For each task the AI proposed a plan, I approved or changed it, it wrote the code and tests, and I reviewed the result, ran the manual checks and committed. Most of the code was written by AI. My part was planning the system, making the decisions, reviewing every task and testing it myself. The decisions marked "decided by Kartik" in [PROGRESS.md](docs/PROGRESS.md) are the places where I chose between options.
 
 **Tools.** I used Claude Code through the Code0 extension for the backend. When I hit Code0's daily limit on Sunday evening, I continued with Claude Code directly in the terminal for the frontend pages and one fix after deployment. The README itself was written with Code0.
 
