@@ -266,7 +266,7 @@ All settings come from environment variables. Real values live in `.env` files, 
 | API and checker | Render (web service) | Runs `server.js` from the `server` folder |
 | Database | MongoDB Atlas free cluster | Network access set so Render can connect |
 
-**Keeping the checker awake.** Render's free tier can put a service to sleep when it gets no traffic for a while, which would stop the checker. This will be confirmed during deployment. If it applies, a free external cron service will call a lightweight `GET /api/health` endpoint every few minutes to keep the server awake, and this is mentioned as a known limitation. A paid instance or a host that does not sleep would remove the need for this.
+**Keeping the checker awake.** Confirmed during deployment: Render's free instance sleeps after about 15 minutes without requests, which would also stop the checker. A free cron-job.org job calls the lightweight `GET /api/health` endpoint every 10 minutes to keep the server awake, and this is mentioned as a known limitation. A paid instance or a host that does not sleep would remove the need for this.
 
 ## 10. Key decisions summary
 
@@ -285,7 +285,7 @@ All settings come from environment variables. Real values live in `.env` files, 
 
 - Running more than one server instance would cause duplicate checks. A job queue or database locking would fix this.
 - All checks come from one location, so a problem near the server can look like downtime everywhere.
-- Free hosting may need a keep-awake ping for the checker to run continuously.
+- Free hosting needs a keep-awake ping (cron-job.org every 10 minutes) for the checker to run continuously.
 - Tokens in localStorage are exposed if the site has a cross-site scripting bug.
 - No email or SMS alerts in the core version.
 - Dashboard updates are up to 30 seconds behind.

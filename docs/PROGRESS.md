@@ -6,10 +6,10 @@ This file keeps track of where the project stands, so any new session can contin
 
 ## Current state
 
-- **Last completed task:** 7.6 Responsive and polish pass, plus chart fixes and lazy loading of the detail page (awaiting Kartik's review and the phone-size browser check)
-- **Next task:** 8.1 Full local run, once Kartik ticks 7.6
+- **Last completed task:** 9.4 Live smoke test. The 12.1 README is written and awaiting Kartik's review.
+- **Next task:** 10.1 Coverage and gaps
 - **Tests:** 12 suites, 335 tests, all passing (`npm --prefix server test`). The client has no tests (none in ARCHITECTURE.md 8); `npm --prefix client run build` must pass. The first run on a new machine downloads MongoDB 8.0.9 (several hundred MB, needs internet once, then cached in `~/.cache/mongodb-binaries`).
-- **Deployed:** no
+- **Deployed:** yes. Client on Vercel at https://pulse-monitor-nu.vercel.app. API and checker on Render free tier (Singapore). Database on MongoDB Atlas M0 (Mumbai) with network access `0.0.0.0/0`, because Render's free tier has no fixed outgoing IP. `CHECKER_ENABLED=true` only on Render. Confirmed during deployment that the free instance sleeps after about 15 minutes without requests, which would also stop the checker, so a cron-job.org job calls `/api/health` every 10 minutes to keep it awake.
 
 ## Project-wide decisions made during the build
 
@@ -72,6 +72,13 @@ Newest entry first. Use this format:
 - Deviations from docs: none, or what changed and why
 - Notes for next session: anything the next task needs to know
 ```
+### Tasks 8.1 Full local run and 9.1 to 9.4 Deployment and live smoke test (2026-12-21)
+- Done: 8.1 Kartik ran server and client together and walked through the PRD 7 flows. 9.1 MongoDB Atlas M0 cluster in Mumbai, network access `0.0.0.0/0` because Render's free tier has no fixed outgoing IP. 9.2 API and checker on Render free tier (Singapore) with `CHECKER_ENABLED=true` and `NODE_ENV=production` (the checker is on only there). Confirmed that the free instance sleeps after about 15 minutes without requests, which would also stop the checker, so a cron-job.org job calls `/api/health` every 10 minutes. 9.3 client on Vercel at https://pulse-monitor-nu.vercel.app, with a rewrite so page refreshes work. 9.4 Kartik repeated the flows on the live site.
+- Files: `client/vercel.json` (rewrite), and from the fix found after deploy `client/src/components/ResponseTimeChart.jsx`, `client/src/pages/Dashboard.jsx`, `docs/UI.md`
+- Tests: manual, checked by Kartik locally and on the live site: sign up, log in and log out, creating monitors, the detail page with real checks, pause and resume, delete, a down monitor with an incident and its red band on the chart, the dashboard tiles, and a 390px phone check. The 10-monitor limit was **not** tested in the browser (it is covered by `monitors.test.js`). `npm --prefix server test`: 12 suites, 335 passing.
+- Deviations from docs: none. The fix found after deploy (empty chart when every check failed, and the Down tile red only when something is down) is described in the "Fix after 7.6" entry below.
+- Notes for next session: 10.1 Coverage and gaps is next. ARCHITECTURE.md 9 and 11 now say the sleep was confirmed and how it is handled.
+
 ### Fix after 7.6: empty chart when every check failed, and the Down tile (2026-12-20)
 - Done: the response time chart drew nothing (no y labels, no downtime band) for a monitor whose checks all failed, as on the live site with only `DNS_FAILURE` checks. Cause: in Recharts 3, `parseNumericalUserDomain` throws a fixed domain away when `allowDataOverflow` is false and the data has no numbers. Every response time is `null`, so the 7.6 `[0, 400]` domain was dropped and the y axis had no scale. A `ReferenceArea` without `y1`/`y2` spans the y scale, so the band went too. Fix: `allowDataOverflow` on the YAxis only when there are no response times, so real data above 400 ms is never cut. The dashboard Down tile now uses the danger colours only when its count is 1 or more.
 - Files: `client/src/components/ResponseTimeChart.jsx`, `client/src/pages/Dashboard.jsx`, `docs/UI.md` (3.5)

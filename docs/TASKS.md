@@ -245,7 +245,7 @@ Reference: `ARCHITECTURE.md` section 6.
 
 ## Phase 8. Integration check
 
-- [ ] **8.1 Full local run**
+- [X] **8.1 Full local run**
   - Run server and client together. Walk through every user flow in `PRD.md` section 7, including the downtime test from 4.5 seen through the dashboard.
   - Fix any bugs found and note each flow's result for the README.
   - **Done when:** every flow works end to end.
@@ -255,20 +255,20 @@ Reference: `ARCHITECTURE.md` section 6.
 
 Reference: `ARCHITECTURE.md` section 9.
 
-- [ ] **9.1 Database**
+- [X] **9.1 Database**
   - Create a MongoDB Atlas free cluster, a database user and network access for the hosting provider.
   - **Done when:** the local server can connect to Atlas.
 
-- [ ] **9.2 Deploy the API**
+- [X] **9.2 Deploy the API**
   - Deploy `server/` to Render with all environment variables set, `CHECKER_ENABLED=true` and `NODE_ENV=production`.
   - Confirm whether the free tier sleeps without traffic. If it does, set up a free cron service to call `/api/health` every few minutes and note this in the README.
   - **Done when:** the live `/api/health` responds and checks keep appearing in Atlas over time.
 
-- [ ] **9.3 Deploy the client**
+- [X] **9.3 Deploy the client**
   - Deploy `client/` to Vercel with `VITE_API_URL` pointing at the live API. Set `CLIENT_URL` on Render to the Vercel URL.
   - **Done when:** a user can sign up and use the whole app on the live link.
 
-- [ ] **9.4 Live smoke test**
+- [X] **9.4 Live smoke test**
   - Repeat the main flows on the live site with a real public URL being monitored.
   - **Done when:** everything works on the live link.
   - **Commit:** `docs: deployment notes`
